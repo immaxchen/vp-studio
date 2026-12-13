@@ -316,6 +316,14 @@ class CanvasControlProxy(ControlProxy):
                 json.dumps([x, y, str(text), color, size, align]),
             )
 
+    def to_bytes(self):
+        if _bridge is None:
+            return b""
+        b64 = _bridge.getCanvasPngBase64(self._form_id, self._id)
+        if not b64:
+            return b""
+        return base64.b64decode(b64)
+
 
 class TimerControlProxy(ControlProxy):
     def start(self):

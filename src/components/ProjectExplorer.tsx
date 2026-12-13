@@ -355,20 +355,11 @@ export const ProjectExplorer: React.FC = () => {
         {/* Packages group */}
         <div className="pt-1">
           <div
-            className="flex items-center justify-between px-1 py-0.5 font-semibold text-[11px]"
+            className="flex items-center gap-1.5 px-1 py-0.5 font-semibold text-[11px]"
             style={{ color: 'var(--ide-text-muted)' }}
           >
-            <span className="flex items-center gap-1.5">
-              <Package className="w-3.5 h-3.5 text-purple-500" />
-              <span>Packages ({(project.packages ?? []).length})</span>
-            </span>
-            <button
-              onClick={() => setShowPackageModal(true)}
-              className="text-[10px] px-1.5 py-0.2 rounded border hover:bg-purple-500/10 text-purple-700 dark:text-purple-300 font-medium"
-              style={{ borderColor: 'var(--ide-border)' }}
-            >
-              Manage
-            </button>
+            <Package className="w-3.5 h-3.5 text-purple-500" />
+            <span>Packages ({(project.packages ?? []).length})</span>
           </div>
 
           <div className="pl-2 space-y-0.5 mt-0.5">

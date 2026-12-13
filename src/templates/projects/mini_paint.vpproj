@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "id": "tpl_mini_paint",
+  "name": "Mini Paint Studio",
+  "startupFormId": "form_paint",
+  "packages": [],
+  "modules": [],
+  "updatedAt": "2026-12-13T00:00:00.000Z",
+  "forms": [
+    {
+      "id": "form_paint",
+      "name": "main_form",
+      "title": "Mini Paint Studio",
+      "width": 640,
+      "height": 470,
+      "bgColor": "#f1f5f9",
+      "controls": [
+        { "id": "c_p_lbl_color", "type": "Label", "name": "lbl_color", "x": 16, "y": 16, "width": 44, "height": 28, "zIndex": 1, "props": { "text": "Color:", "font_size": 12, "text_color": "#334155", "bg_color": "transparent", "align": "left", "bold": true, "italic": false, "visible": true } },
+        { "id": "c_p_clr", "type": "ColorPicker", "name": "clr_brush", "x": 62, "y": 14, "width": 54, "height": 32, "zIndex": 2, "props": { "value": "#2563eb", "enabled": true, "visible": true } },
+        { "id": "c_p_lbl_size", "type": "Label", "name": "lbl_size", "x": 128, "y": 16, "width": 72, "height": 28, "zIndex": 3, "props": { "text": "Size: 8 px", "font_size": 12, "text_color": "#334155", "bg_color": "transparent", "align": "left", "bold": true, "italic": false, "visible": true } },
+        { "id": "c_p_sld", "type": "Slider", "name": "sld_size", "x": 202, "y": 16, "width": 130, "height": 28, "zIndex": 4, "props": { "value": 8, "min": 2, "max": 36, "step": 1, "enabled": true, "visible": true } },
+        { "id": "c_p_eraser", "type": "CheckBox", "name": "chk_eraser", "x": 344, "y": 17, "width": 76, "height": 26, "zIndex": 5, "props": { "text": "Eraser", "checked": false, "font_size": 12, "text_color": "#334155", "enabled": true, "visible": true } },
+        { "id": "c_p_clear", "type": "Button", "name": "btn_clear", "x": 430, "y": 14, "width": 84, "height": 32, "zIndex": 6, "props": { "text": "Clear", "bg_color": "#ef4444", "text_color": "#ffffff", "font_size": 12, "enabled": true, "visible": true } },
+        { "id": "c_p_save", "type": "Button", "name": "btn_save", "x": 524, "y": 14, "width": 100, "height": 32, "zIndex": 7, "props": { "text": "Save PNG", "bg_color": "#10b981", "text_color": "#ffffff", "font_size": 12, "enabled": true, "visible": true } },
+        { "id": "c_p_canvas", "type": "Canvas", "name": "cvs_paint", "x": 16, "y": 58, "width": 608, "height": 396, "zIndex": 8, "props": { "bg_color": "#ffffff", "visible": true } }
+      ],
+      "code": "# Mini Paint Studio — Canvas + ColorPicker + Slider + Eraser + PNG Download!\nfrom vp import form, download_file\n\ndrawing = False\nlast_x = 0\nlast_y = 0\n\n\n@form.on_load\ndef init():\n    form.cvs_paint.clear(\"#ffffff\")\n    form.lbl_size.text = f\"Size: {int(form.sld_size.value)} px\"\n\n\n@form.sld_size.on_change\ndef update_brush_size():\n    form.lbl_size.text = f\"Size: {int(form.sld_size.value)} px\"\n\n\n@form.cvs_paint.on_mouse_down\ndef start_draw(x, y):\n    global drawing, last_x, last_y\n    drawing = True\n    last_x, last_y = x, y\n    color = \"#ffffff\" if form.chk_eraser.checked else form.clr_brush.value\n    size = int(form.sld_size.value)\n    form.cvs_paint.circle(x, y, size / 2, fill=color)\n\n\n@form.cvs_paint.on_mouse_move\ndef draw_stroke(x, y):\n    global last_x, last_y\n    if not drawing:\n        return\n    color = \"#ffffff\" if form.chk_eraser.checked else form.clr_brush.value\n    size = int(form.sld_size.value)\n    form.cvs_paint.line(last_x, last_y, x, y, color=color, width=size)\n    last_x, last_y = x, y\n\n\n@form.cvs_paint.on_mouse_up\ndef stop_draw(x, y):\n    global drawing\n    drawing = False\n\n\n@form.btn_clear.on_click\ndef clear_canvas():\n    form.cvs_paint.clear(\"#ffffff\")\n\n\n@form.btn_save.on_click\ndef save_png():\n    png_bytes = form.cvs_paint.to_bytes()\n    download_file(\"my_drawing.png\", png_bytes)\n"
+    }
+  ]
+}

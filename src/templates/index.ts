@@ -5,6 +5,7 @@ import { VPProject } from '../types/project';
 import calculatorRaw from './projects/calculator.vpproj?raw';
 import catchTheStarRaw from './projects/catch_the_star.vpproj?raw';
 import csvExplorerRaw from './projects/csv_data_explorer.vpproj?raw';
+import miniPaintRaw from './projects/mini_paint.vpproj?raw';
 import multiFormQuizRaw from './projects/multi_form_quiz.vpproj?raw';
 import pocketMoneyRaw from './projects/pocket_money_tracker.vpproj?raw';
 import todoListRaw from './projects/todo_list.vpproj?raw';
@@ -66,6 +67,14 @@ export const STARTER_TEMPLATES: TemplateEntry[] = [
     badge: 'Data & Charts',
     accent: '#059669',
     build: () => parseProjectFile(pocketMoneyRaw),
+  },
+  {
+    id: 'mini_paint',
+    title: 'Mini Paint Studio',
+    subtitle: 'Freehand drawing with Canvas, ColorPicker, Slider & Save PNG.',
+    badge: 'Paint + PNG',
+    accent: '#ec4899',
+    build: () => parseProjectFile(miniPaintRaw),
   },
   {
     id: 'csv_pandas',

@@ -510,14 +510,17 @@ export const CONTROL_REGISTRY: Record<ControlType, ControlTypeDef> = {
     ],
     events: [
       { name: 'on_click', params: ['x', 'y'], description: 'Triggered when clicked; receives (x, y) coordinates.' },
+      { name: 'on_mouse_down', params: ['x', 'y'], description: 'Triggered when mouse button is pressed on canvas.' },
       { name: 'on_mouse_move', params: ['x', 'y'], description: 'Triggered when mouse moves over canvas; receives (x, y).' },
+      { name: 'on_mouse_up', params: ['x', 'y'], description: 'Triggered when mouse button is released.' },
     ],
     methods: [
       { name: 'clear', signature: 'clear(color=None)', description: 'Clear the canvas with bg_color or an optional color.' },
       { name: 'rect', signature: 'rect(x, y, w, h, fill="#3b82f6", stroke=None, line_width=2)', description: 'Draw a rectangle.' },
       { name: 'circle', signature: 'circle(x, y, r, fill="#facc15", stroke=None, line_width=2)', description: 'Draw a circle centered at (x, y).' },
-      { name: 'line', signature: 'line(x1, y1, x2, y2, color="#ffffff", width=2)', description: 'Draw a line segment.' },
+      { name: 'line', signature: 'line(x1, y1, x2, y2, color="#ffffff", width=2)', description: 'Draw a smooth round-capped line segment.' },
       { name: 'text', signature: 'text(x, y, text, color="#ffffff", size=16, align="left")', description: 'Draw text on the canvas.' },
+      { name: 'to_bytes', signature: 'to_bytes() -> bytes', description: 'Export the canvas image as PNG bytes (great with download_file!).' },
     ],
   },
 

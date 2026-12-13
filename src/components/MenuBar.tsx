@@ -20,6 +20,7 @@ import {
   ArrowDownToLine,
   ArrowUpFromLine,
   FastForward,
+  Github,
 } from 'lucide-react';
 import { useProjectStore } from '../store/useProjectStore';
 import {
@@ -382,6 +383,17 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onRun, onStop, onDebugAction }
         >
           <HelpCircle className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
         </button>
+
+        <a
+          href="https://github.com/immaxchen/vp_studio"
+          target="_blank"
+          rel="noopener noreferrer"
+          title="View VP Studio on GitHub"
+          className="p-1.5 rounded hover:bg-black/5 dark:hover:bg-white/10 flex items-center justify-center"
+          style={{ color: 'var(--ide-text)' }}
+        >
+          <Github className="w-3.5 h-3.5" />
+        </a>
       </div>
     </header>
   );

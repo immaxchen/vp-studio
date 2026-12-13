@@ -142,7 +142,7 @@ def sync_bar():
 | Control | Prefix | Properties | Methods | Events |
 | :--- | :--- | :--- | :--- | :--- |
 | **Image** | `img_` | `src` (`str` URL or uploaded base64), `fit` (`"contain"\|"cover"\|"fill"`), `visible` (`bool`) | — | `on_click` |
-| **Canvas** | `cvs_` | `bg_color` (`str`), `width` (`int`), `height` (`int`), `visible` (`bool`) | `clear(color=None)`<br>`rect(x, y, w, h, fill="#3b82f6", stroke=None, line_width=2)`<br>`circle(x, y, r, fill="#facc15", stroke=None, line_width=2)`<br>`line(x1, y1, x2, y2, color="#ffffff", width=2)`<br>`text(x, y, text, color="#ffffff", size=16, align="left")` | `on_click(x, y)`, `on_mouse_move(x, y)` |
+| **Canvas** | `cvs_` | `bg_color` (`str`), `width` (`int`), `height` (`int`), `visible` (`bool`) | `clear(color=None)`<br>`rect(x, y, w, h, fill="#3b82f6", stroke=None, line_width=2)`<br>`circle(x, y, r, fill="#facc15", stroke=None, line_width=2)`<br>`line(x1, y1, x2, y2, color="#ffffff", width=2)`<br>`text(x, y, text, color="#ffffff", size=16, align="left")`<br>`to_bytes() -> bytes` (PNG image) | `on_click(x, y)`, `on_mouse_down(x, y)`, `on_mouse_move(x, y)`, `on_mouse_up(x, y)` |
 | **GroupBox** | `grp_` | `title` (`str`), `bg_color` (`str`), `border_color` (`str`), `visible` (`bool`) | — | — |
 | **Panel** | `pnl_` | `bg_color` (`str`), `border_color` (`str`), `border_radius` (`int`), `visible` (`bool`) | — | `on_click` |
 

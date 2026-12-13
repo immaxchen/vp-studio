@@ -849,17 +849,24 @@ async function mountVpApp({
         const ctx = el.getContext('2d');
         ctx.fillStyle = props.bg_color ?? '#0f172a';
         ctx.fillRect(0, 0, el.width, el.height);
-        el.onclick = (e) => {
+        const getCanvasCoords = (e) => {
           const rect = el.getBoundingClientRect();
-          const cx = Math.round(e.clientX - rect.left);
-          const cy = Math.round(e.clientY - rect.top);
-          dispatchControlEvent(formState.def.id, cdef.id, 'on_click', [cx, cy]);
+          return [Math.round(e.clientX - rect.left), Math.round(e.clientY - rect.top)];
+        };
+        el.onclick = (e) => {
+          dispatchControlEvent(formState.def.id, cdef.id, 'on_click', getCanvasCoords(e));
+        };
+        el.onmousedown = (e) => {
+          dispatchControlEvent(formState.def.id, cdef.id, 'on_mouse_down', getCanvasCoords(e));
         };
         el.onmousemove = (e) => {
-          const rect = el.getBoundingClientRect();
-          const cx = Math.round(e.clientX - rect.left);
-          const cy = Math.round(e.clientY - rect.top);
-          dispatchControlEvent(formState.def.id, cdef.id, 'on_mouse_move', [cx, cy]);
+          dispatchControlEvent(formState.def.id, cdef.id, 'on_mouse_move', getCanvasCoords(e));
+        };
+        el.onmouseup = (e) => {
+          dispatchControlEvent(formState.def.id, cdef.id, 'on_mouse_up', getCanvasCoords(e));
+        };
+        el.onmouseleave = (e) => {
+          dispatchControlEvent(formState.def.id, cdef.id, 'on_mouse_up', getCanvasCoords(e));
         };
         break;
       }
@@ -1061,6 +1068,8 @@ async function mountVpApp({
           ctx.lineTo(x2, y2);
           ctx.strokeStyle = color || '#ffffff';
           ctx.lineWidth = width || 2;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
           ctx.stroke();
         } else if (method === 'text') {
           const [x, y, text, color, size, align] = args;
@@ -1191,6 +1200,16 @@ async function mountVpApp({
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
+    },
+
+    getCanvasPngBase64(formId, ctrlId) {
+      const formState = renderedForms.get(formId);
+      if (!formState) return '';
+      const ctrlState = formState.controls.get(ctrlId);
+      if (!ctrlState || !ctrlState.el || typeof ctrlState.el.toDataURL !== 'function') return '';
+      const dataUrl = ctrlState.el.toDataURL('image/png');
+      const idx = dataUrl.indexOf(',');
+      return idx >= 0 ? dataUrl.slice(idx + 1) : '';
     },
 
     logError(tbStr, fileName, lineNo) {

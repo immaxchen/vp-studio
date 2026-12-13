@@ -18,7 +18,7 @@ A 100% browser-based visual Python IDE inspired by **Visual Studio** and **[WebV
   - **Format Document & Live IntelliSense**: Built-in PEP 8 Python formatter (`Shift+Alt+F`), Auto-Import, local variable/function & f-string `{...}` autocomplete, plus live `inspect`-backed completions for stdlib & installed packages (e.g. `import pandas as pd` → `pd.read_csv`).
 - **Interactive Python Debugger**: Set red breakpoints directly in Monaco's gutter, pause execution, step line-by-line (`Continue`, `Step Over`, `Step Into`, `Step Out`), and inspect live **Local Variables** & **Call Stack** — working 100% statically on GitHub Pages.
 - **Start Window, Multi-Slot Storage & Single-HTML Export**:
-  - Word/PowerPoint-style **Start Window** with named browser save slots (`localStorage`), duplicate-name & unsaved-changes protection, and **7 `.vpproj` starter templates** (including a **CSV Data Explorer** using `pandas` + `FilePicker`).
+  - Word/PowerPoint-style **Start Window** with named browser save slots (`localStorage`), duplicate-name & unsaved-changes protection, and **8 `.vpproj` starter templates** (including **Mini Paint Studio** with PNG export and **CSV Data Explorer** using `pandas` + `FilePicker`).
   - Portable `.vpproj` download/upload bundling UI, base64 images, forms, modules & package dependencies.
   - **Export Standalone `.html`** — double-click the exported file to run in any browser (complete with auto-loading project packages and a toggleable `>_ Console` drawer).
 
