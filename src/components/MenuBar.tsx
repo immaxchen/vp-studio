@@ -385,7 +385,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onRun, onStop, onDebugAction }
         </button>
 
         <a
-          href="https://github.com/immaxchen/vp_studio"
+          href="https://github.com/immaxchen/vp-studio"
           target="_blank"
           rel="noopener noreferrer"
           title="View VP Studio on GitHub"

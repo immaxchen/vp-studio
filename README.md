@@ -2,7 +2,7 @@
 
 A 100% browser-based visual Python IDE inspired by **Visual Studio** and **[WebVB Studio](https://app.webvbstudio.com/)**, built for creating form-based applications in real, idiomatic **Python 3.12** — zero installation, zero login, hostable directly on GitHub Pages.
 
-**Live Site (GitHub Pages)**: https://immaxchen.github.io/vp_studio/  
+**Live Site (GitHub Pages)**: https://immaxchen.github.io/vp-studio/  
 **User Documentation**: [User Guide & Controls Reference](docs/USER_GUIDE.md)
 
 ![VP Studio IDE](docs/screenshot.png)
