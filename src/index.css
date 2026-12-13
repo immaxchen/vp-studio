@@ -1,0 +1,94 @@
+@import "tailwindcss";
+@import "./runtime/runtimeStyles.css";
+
+:root {
+  --ide-bg: #f3f4f6;
+  --ide-surface: #ffffff;
+  --ide-surface-alt: #f8fafc;
+  --ide-border: #d1d5db;
+  --ide-border-subtle: #e5e7eb;
+  --ide-text: #111827;
+  --ide-text-muted: #6b7280;
+  --ide-accent: #2563eb;
+  --ide-accent-soft: #eff6ff;
+  --ide-canvas-bg: #4b5563;
+  --ide-header-bg: #e5e7eb;
+}
+
+.dark {
+  --ide-bg: #1e1e1e;
+  --ide-surface: #252526;
+  --ide-surface-alt: #2d2d30;
+  --ide-border: #3e3e42;
+  --ide-border-subtle: #333337;
+  --ide-text: #e5e7eb;
+  --ide-text-muted: #9ca3af;
+  --ide-accent: #3b82f6;
+  --ide-accent-soft: #1e3a5f;
+  --ide-canvas-bg: #18181b;
+  --ide-header-bg: #323233;
+}
+
+html, body, #root {
+  height: 100%;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+  background-color: var(--ide-bg);
+  color: var(--ide-text);
+  font-size: 13px;
+}
+
+/* Form Designer dot grid */
+.vp-designer-grid {
+  background-image: radial-gradient(circle, rgba(100, 116, 139, 0.35) 1px, transparent 1px);
+  background-size: 10px 10px;
+}
+
+/* Monaco Breakpoint & Active Debug Line decorations */
+.vp-breakpoint-glyph {
+  background: #ef4444;
+  border-radius: 50%;
+  width: 10px !important;
+  height: 10px !important;
+  margin-left: 4px;
+  margin-top: 4px;
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.7);
+  cursor: pointer;
+}
+
+.vp-debug-active-line {
+  background-color: rgba(250, 204, 21, 0.32) !important;
+  border-left: 3px solid #eab308;
+}
+
+.dark .vp-debug-active-line {
+  background-color: rgba(234, 179, 8, 0.25) !important;
+}
+
+.vp-debug-active-glyph {
+  width: 0 !important;
+  height: 0 !important;
+  border-top: 6px solid transparent;
+  border-bottom: 6px solid transparent;
+  border-left: 9px solid #eab308;
+  margin-left: 4px;
+  margin-top: 3px;
+}
+
+/* Slim IDE scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(156, 163, 175, 0.45);
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(156, 163, 175, 0.7);
+}
