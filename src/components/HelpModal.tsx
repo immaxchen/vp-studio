@@ -77,10 +77,14 @@ form.cvs_board.rect(20, 160, 80, 14, fill="#38bdf8")`}</pre>
           </section>
 
           <section>
-            <h4 className="font-bold text-sm mb-1.5 text-blue-600 dark:text-blue-400">3. File I/O, Virtual Disk &amp; Third-Party Packages</h4>
-            <pre className="p-2.5 rounded-lg bg-slate-900 text-slate-100 font-mono overflow-x-auto">{`# Install pandas/numpy via Project Explorer -> Packages -> Manage
+            <h4 className="font-bold text-sm mb-1.5 text-blue-600 dark:text-blue-400">3. File I/O, Project Resources &amp; Third-Party Packages</h4>
+            <pre className="p-2.5 rounded-lg bg-slate-900 text-slate-100 font-mono overflow-x-auto">{`# Add pandas/numpy via Project Explorer -> Packages
 import pandas as pd
-from vp import form, upload_file, download_file
+from vp import form, resources, upload_file, download_file
+
+form.img_pet.src = resources.path("pet_happy.svg")  # embedded resource
+form.snd_chime.play()                               # Sound audio player
+form.mus_fx.play_melody(["C5", "E5", "G5"])         # Music synthesizer
 
 @form.fpc_csv.on_select
 def analyze_csv():
@@ -110,7 +114,7 @@ async def countdown():
               <li><strong>Breakpoints</strong>: Click in the left margin next to any line number in the Code Editor to add/remove a red breakpoint dot.</li>
               <li><strong>Debug Mode</strong>: Click <strong>Debug</strong> (🐛) to pause at breakpoints, step line-by-line (<code>F10</code> Step Over, <code>F11</code> Step Into, <code>Shift+F11</code> Step Out, <code>F5</code> Continue), and inspect live Local Variables.</li>
               <li><strong>Smart Rename</strong>: Rename any control in Properties and all <code>form.&lt;name&gt;</code> references in your code update automatically.</li>
-              <li><strong>Shortcuts</strong>: <code>F5</code> Run • <code>Ctrl+S</code> Save • <code>Ctrl+Z / Ctrl+Y</code> Undo/Redo.</li>
+              <li><strong>Shortcuts</strong>: <code>F5</code> Run • <code>Ctrl+S</code> Save • <code>Shift+Alt+F</code> Format • <code>Ctrl+Z / Ctrl+Y</code> Undo/Redo.</li>
             </ul>
           </section>
         </div>

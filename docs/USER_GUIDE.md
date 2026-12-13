@@ -6,7 +6,7 @@ Welcome to **VP Studio (Visual Python Studio)**! Design form-based apps with dra
 
 ## 1. Quick Start
 
-1. **Choose how to begin**: When VP Studio opens, the **Start Window** lets you pick one of 6 built-in **Starter Templates**, open a saved browser slot, import a `.vpproj` file, or close the dialog to start from a **Blank Project**.
+1. **Choose how to begin**: When VP Studio opens, the **Start Window** lets you pick one of **9 built-in Starter Templates**, open a saved browser slot, import a `.vpproj` file, or close the dialog to continue with your current project.
 2. **Design your Form**: Drag controls from the left **Toolbox** onto the Form Designer (or click a control in the Toolbox, then click on the Form).
 3. **Name every control clearly**: A **Name New Control** prompt appears when you place a control so you can give it a meaningful Python `snake_case` name (e.g. `btn_submit`, `txt_name`, `lbl_score`).
 4. **Add Python code**: **Double-click** any control on the Form (or use the **Events** tab in Properties) to automatically generate its `@form.<name>.on_<event>` handler in the Code Editor.
@@ -21,7 +21,7 @@ Welcome to **VP Studio (Visual Python Studio)**! Design form-based apps with dra
 Every form automatically imports helpers from `vp`:
 
 ```python
-from vp import form, app, alert, confirm, prompt, sleep
+from vp import form, app, resources, alert, confirm, prompt, sleep, upload_file, download_file
 ```
 
 ### Form Properties & Events
@@ -201,7 +201,7 @@ System controls appear in the **System Tray** below the Form Designer and have n
 best = form.stg_save.get("high_score", 0)
 if score > best:
     form.stg_save.set("high_score", score)
-    form.snd_fx.play_effect("win")
+    form.mus_fx.play_effect("win")
 ```
 
 ---
@@ -221,7 +221,7 @@ if score > best:
 ## 5. Saving, Sharing & Exporting
 
 - **Browser Storage (`Save` / `Save As...`)**: Saves named project slots inside your browser's `localStorage`. Manage slots (open, rename, duplicate, delete) from **Projects** (`Start Window`).
-- **Download / Upload `.vpproj`**: Downloads your entire project (forms, layout, embedded images, Python code, and shared modules) as a portable JSON file that can be uploaded on another computer.
+- **Download / Upload `.vpproj`**: Downloads your entire project (forms, nested containers, embedded resources, Python code, shared modules, and package dependencies) as a portable JSON file that can be uploaded on another computer.
 - **Export Standalone `.html`**: Click **Export HTML** to download a single self-contained `.html` file. Double-click it anywhere to run your app directly in a web browser (loads Pyodide and any project packages from CDN). You can choose between **Desktop Window** or **Borderless Card** presentation and configure the **Output Console** initial state (`Auto`, `Always Open`, or `Hidden`) — in all modes, the bottom-right **`>_ Console`** button lets you toggle the Console open or closed anytime.
 
 ---

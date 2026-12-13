@@ -87,9 +87,9 @@ export const STARTER_TEMPLATES: TemplateEntry[] = [
   },
   {
     id: 'csv_pandas',
-    title: 'CSV Data Studio (Pandas)',
+    title: 'CSV Data Studio',
     subtitle: 'Upload CSV with FilePicker, analyze with pandas, Chart & Export.',
-    badge: 'Pandas + I/O',
+    badge: 'Packages + I/O',
     accent: '#9333ea',
     build: () => parseProjectFile(csvExplorerRaw),
   },

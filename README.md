@@ -19,7 +19,7 @@ A 100% browser-based visual Python IDE inspired by **Visual Studio** and **[WebV
 - **Interactive Python Debugger**: Set red breakpoints directly in Monaco's gutter, pause execution, step line-by-line (`Continue`, `Step Over`, `Step Into`, `Step Out`), and inspect live **Local Variables** & **Call Stack** — working 100% statically on GitHub Pages.
 - **Start Window, Multi-Slot Storage & Single-HTML Export**:
   - Word/PowerPoint-style **Start Window** with named browser save slots (`localStorage`), duplicate-name & unsaved-changes protection, and **9 balanced `.vpproj` starter templates** covering **100% of all 25 controls** (including **Daily Habit Journal** with `TabControl` + scrollable `Panel`, **Mochi Pet Care** with embedded SVG+WAV resources + `Sound` + `Music`, **Mini Paint Studio** with PNG export, and **CSV Data Studio** using `pandas` + `FilePicker`).
-  - Portable `.vpproj` download/upload bundling UI, base64 images, forms, modules & package dependencies.
+  - Portable `.vpproj` download/upload bundling UI, embedded resources, forms, modules & package dependencies.
   - **Export Standalone `.html`** — double-click the exported file to run in any browser (complete with auto-loading project packages and a toggleable `>_ Console` drawer).
 
 ---
@@ -88,12 +88,12 @@ flowchart TB
 
 ```text
 src/
-├── types/project.ts            # Versioned VPProject, FormDef, ControlDef, ModuleDef schemas
+├── types/project.ts            # Versioned VPProject, FormDef, ControlDef (parentId/tabIndex), ModuleDef, ResourceDef
 ├── controls/
 │   ├── registry.ts             # Single metadata source for all 25 controls (props, events, methods)
 │   └── renderPreview.tsx       # Design-time visual rendering inside FormDesigner
 ├── runtime/
-│   ├── vpSdk.py                # Python `vp` module (FormProxy, AppProxy, Controls, upload/download_file)
+│   ├── vpSdk.py                # Python `vp` module (form, app, resources, Controls, Sound/Music, upload/download_file)
 │   ├── vpDebugger.py           # AST async-instrumentation debugger
 │   ├── runtimeEngine.js (+d.ts)# Zero-React DOM/Canvas/SVG/WebAudio runtime & Pyodide FS bridge
 │   ├── runtimeStyles.css       # Scoped styles shared by IDE Preview & Exported HTML
@@ -101,7 +101,7 @@ src/
 │   ├── packageManager.ts       # Pyodide lock catalog fetcher, pre-loader & live `inspect` introspection
 │   └── htmlExporter.ts         # Single-file standalone .html builder (with toggleable console & packages)
 ├── store/
-│   ├── useProjectStore.ts      # Zustand store (forms, modules, packages, undo/redo, rename, debug state)
+│   ├── useProjectStore.ts      # Zustand store (forms, modules, packages, resources, undo/redo, rename, debug state)
 │   └── storageService.ts       # Multi-slot localStorage CRUD & .vpproj JSON import/export
 ├── templates/
 │   ├── index.ts                # Loads built-in starter templates via Vite `?raw`
@@ -109,8 +109,8 @@ src/
 ├── utils/
 │   ├── codeGen.ts              # Identifier validation, auto-import, event scaffolder, smart rename
 │   ├── pythonFormatter.ts      # Safe PEP 8 Python formatter (Shift+Alt+F & Format button)
-│   └── monacoConfig.ts         # CDN Monaco loader, Formatter & IntelliSense (form.*, locals, f-strings, pkgs)
-└── components/                 # IDE layout, Designer, Monaco host, Inspector, Console, PackageManager & Modals
+│   └── monacoConfig.ts         # CDN Monaco loader, Formatter & IntelliSense (form.*, locals, f-strings, pkgs, resources)
+└── components/                 # IDE layout, Designer, Monaco host, Inspector, Console, PackageManager, ResourceManager & Modals
 ```
 
 ### How to Add a New Control

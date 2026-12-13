@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "tpl_csv_pandas",
-  "name": "CSV Data Studio (Pandas)",
+  "name": "CSV Data Studio",
   "startupFormId": "form_csv",
   "packages": [
     "pandas"
