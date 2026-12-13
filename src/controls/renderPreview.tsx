@@ -252,6 +252,7 @@ export const ControlDesignPreview: React.FC<{ control: ControlDef }> = ({ contro
           style={{
             backgroundColor: props.bg_color ?? 'transparent',
             borderColor: props.border_color ?? '#9ca3af',
+            opacity: props.enabled === false ? 0.55 : 1,
           }}
         >
           <span className="absolute -top-2.5 left-2.5 px-1 text-[11px] font-semibold text-slate-700 bg-slate-50">
@@ -265,12 +266,42 @@ export const ControlDesignPreview: React.FC<{ control: ControlDef }> = ({ contro
         <div
           className="w-full h-full pointer-events-none select-none"
           style={{
-            backgroundColor: props.bg_color ?? '#e2e8f0',
+            backgroundColor: props.bg_color ?? '#f1f5f9',
             border: `1px solid ${props.border_color ?? '#cbd5e1'}`,
-            borderRadius: `${props.border_radius ?? 6}px`,
+            opacity: props.enabled === false ? 0.55 : 1,
           }}
         />
       );
+
+    case 'TabControl': {
+      const tabs: string[] = Array.isArray(props.tabs) && props.tabs.length > 0 ? props.tabs : ['Tab 1', 'Tab 2'];
+      const selIdx = Math.max(0, Math.min(tabs.length - 1, Number(props.selected_index ?? 0)));
+      return (
+        <div
+          className="w-full h-full rounded-[6px] border border-slate-300 flex flex-col overflow-hidden pointer-events-none select-none"
+          style={{
+            backgroundColor: props.bg_color ?? '#ffffff',
+            opacity: props.enabled === false ? 0.55 : 1,
+          }}
+        >
+          <div className="h-8 bg-slate-100 border-b border-slate-300 flex items-end gap-0.5 px-1.5 pt-1 flex-shrink-0">
+            {tabs.map((t, i) => (
+              <span
+                key={i}
+                className={`px-2.5 py-1 text-[11px] rounded-t border border-b-0 ${
+                  i === selIdx
+                    ? 'bg-white text-blue-700 font-semibold border-slate-300 -mb-px'
+                    : 'text-slate-600 border-transparent'
+                }`}
+              >
+                {t}
+              </span>
+            ))}
+          </div>
+          <div className="flex-1" />
+        </div>
+      );
+    }
 
     case 'Table': {
       const cols: string[] = Array.isArray(props.columns) ? props.columns : ['Col 1', 'Col 2'];

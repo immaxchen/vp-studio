@@ -307,7 +307,7 @@ async function mountVpApp({
   const formByName = new Map();
   const resourceDataUrlByPath = new Map();
   const createdBlobUrls = [];
-  const activeAudios = new Set();
+  const activeAudios = new Map(); // ctrlId -> HTMLAudioElement
   let debugSession = null;
 
   function inferMime(pathStr) {
@@ -558,7 +558,11 @@ async function mountVpApp({
       case 'RadioButton': {
         const input = el.querySelector('input');
         const span = el.querySelector('span');
-        input.name = `vp_radio_${formState.def.id}_${props.group || 'default'}`;
+        const scopeId = def.parentId || formState.def.id;
+        const grpKey = props.group && props.group !== 'default'
+          ? `${formState.def.id}_${props.group}`
+          : `${scopeId}_default`;
+        input.name = `vp_radio_${grpKey}`;
         input.checked = Boolean(props.checked);
         input.disabled = props.enabled === false;
         span.textContent = props.text ?? '';
@@ -684,14 +688,58 @@ async function mountVpApp({
         titleNode.textContent = props.title ?? '';
         el.style.backgroundColor = props.bg_color ?? 'transparent';
         el.style.borderColor = props.border_color ?? '#9ca3af';
+        el.style.opacity = props.enabled === false ? '0.55' : '1';
+        el.style.pointerEvents = props.enabled === false ? 'none' : '';
         break;
       }
 
       case 'Panel':
-        el.style.backgroundColor = props.bg_color ?? '#e2e8f0';
-        el.style.border = `1px solid ${props.border_color ?? '#cbd5e1'}`;
-        el.style.borderRadius = `${props.border_radius ?? 6}px`;
+        el.style.backgroundColor = props.bg_color ?? '#f1f5f9';
+        el.style.borderColor = props.border_color ?? '#cbd5e1';
+        el.style.overflow = props.auto_scroll ? 'auto' : 'hidden';
+        el.style.opacity = props.enabled === false ? '0.55' : '1';
+        el.style.pointerEvents = props.enabled === false ? 'none' : '';
         break;
+
+      case 'TabControl': {
+        const tabs = Array.isArray(props.tabs) && props.tabs.length > 0 ? props.tabs : ['Tab 1'];
+        const selIdx = Math.max(0, Math.min(tabs.length - 1, Number(props.selected_index ?? 0)));
+        props.selected_index = selIdx;
+        const bar = el.querySelector('.vp-ctrl-tabs-bar');
+        const pagesHost = el.querySelector('.vp-ctrl-tabs-pages');
+        el.style.opacity = props.enabled === false ? '0.55' : '1';
+        el.style.pointerEvents = props.enabled === false ? 'none' : '';
+        pagesHost.style.backgroundColor = props.bg_color ?? '#ffffff';
+
+        // Ensure enough page divs exist without destroying mounted child controls
+        if (!ctrlState.tabPages) ctrlState.tabPages = [];
+        while (ctrlState.tabPages.length < tabs.length) {
+          const page = document.createElement('div');
+          page.className = 'vp-ctrl-tabs-page';
+          pagesHost.appendChild(page);
+          ctrlState.tabPages.push(page);
+        }
+        ctrlState.tabPages.forEach((pageEl, idx) => {
+          pageEl.style.display = idx === selIdx ? 'block' : 'none';
+        });
+
+        bar.innerHTML = '';
+        tabs.forEach((tabTitle, idx) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'vp-ctrl-tab-btn' + (idx === selIdx ? ' active' : '');
+          btn.textContent = String(tabTitle);
+          btn.onclick = () => {
+            if (props.enabled === false || props.selected_index === idx) return;
+            props.selected_index = idx;
+            syncControlToPython(formState.def.id, def.id, 'selected_index', idx);
+            applyControlProps(formState, ctrlState);
+            dispatchControlEvent(formState.def.id, def.id, 'on_change', []);
+          };
+          bar.appendChild(btn);
+        });
+        break;
+      }
 
       case 'Table': {
         const cols = Array.isArray(props.columns) ? props.columns : [];
@@ -749,7 +797,7 @@ async function mountVpApp({
       height: cdef.height,
     };
 
-    if (cdef.type === 'Timer' || cdef.type === 'Sound' || cdef.type === 'Storage') {
+    if (cdef.type === 'Timer' || cdef.type === 'Sound' || cdef.type === 'Music' || cdef.type === 'Storage') {
       return { def: cdef, el: null, props };
     }
 
@@ -817,12 +865,21 @@ async function mountVpApp({
         el.appendChild(input);
         el.appendChild(span);
         input.onchange = () => {
-          const grp = props.group || 'default';
+          const scopeId = cdef.parentId || formState.def.id;
+          const grpKey = props.group && props.group !== 'default'
+            ? `${formState.def.id}_${props.group}`
+            : `${scopeId}_default`;
           for (const other of formState.controls.values()) {
-            if (other.def.type === 'RadioButton' && (other.props.group || 'default') === grp) {
-              const isSelf = other.def.id === cdef.id;
-              other.props.checked = isSelf;
-              syncControlToPython(formState.def.id, other.def.id, 'checked', isSelf);
+            if (other.def.type === 'RadioButton') {
+              const otherScope = other.def.parentId || formState.def.id;
+              const otherKey = other.props.group && other.props.group !== 'default'
+                ? `${formState.def.id}_${other.props.group}`
+                : `${otherScope}_default`;
+              if (otherKey === grpKey) {
+                const isSelf = other.def.id === cdef.id;
+                other.props.checked = isSelf;
+                syncControlToPython(formState.def.id, other.def.id, 'checked', isSelf);
+              }
             }
           }
           dispatchControlEvent(formState.def.id, cdef.id, 'on_change', []);
@@ -980,17 +1037,36 @@ async function mountVpApp({
       case 'GroupBox': {
         el = document.createElement('div');
         el.className = 'vp-ctrl vp-ctrl-groupbox';
+        const body = document.createElement('div');
+        body.className = 'vp-ctrl-groupbox-body';
         const title = document.createElement('span');
         title.className = 'vp-ctrl-groupbox-title';
+        el.appendChild(body);
         el.appendChild(title);
         break;
       }
 
       case 'Panel':
         el = document.createElement('div');
-        el.className = 'vp-ctrl';
-        el.onclick = () => dispatchControlEvent(formState.def.id, cdef.id, 'on_click', []);
+        el.className = 'vp-ctrl vp-ctrl-panel';
+        el.onclick = (e) => {
+          if (e.target === el) {
+            dispatchControlEvent(formState.def.id, cdef.id, 'on_click', []);
+          }
+        };
         break;
+
+      case 'TabControl': {
+        el = document.createElement('div');
+        el.className = 'vp-ctrl vp-ctrl-tabs';
+        const bar = document.createElement('div');
+        bar.className = 'vp-ctrl-tabs-bar';
+        const pagesHost = document.createElement('div');
+        pagesHost.className = 'vp-ctrl-tabs-pages';
+        el.appendChild(bar);
+        el.appendChild(pagesHost);
+        break;
+      }
 
       case 'Table': {
         el = document.createElement('div');
@@ -1079,9 +1155,27 @@ async function mountVpApp({
     for (const cdef of sortedControls) {
       const ctrlState = buildControlElement(formState, cdef);
       formState.controls.set(cdef.id, ctrlState);
-      if (ctrlState.el) {
-        surfaceEl.appendChild(ctrlState.el);
+    }
+
+    // Mount visual controls into their parent container (or directly onto form surface)
+    for (const cdef of sortedControls) {
+      const ctrlState = formState.controls.get(cdef.id);
+      if (!ctrlState || !ctrlState.el) continue;
+      let targetContainer = surfaceEl;
+      if (cdef.parentId) {
+        const parentState = formState.controls.get(cdef.parentId);
+        if (parentState && parentState.el) {
+          if (parentState.def.type === 'GroupBox') {
+            targetContainer = parentState.el.querySelector('.vp-ctrl-groupbox-body') || parentState.el;
+          } else if (parentState.def.type === 'Panel') {
+            targetContainer = parentState.el;
+          } else if (parentState.def.type === 'TabControl' && parentState.tabPages) {
+            const tIdx = Math.max(0, Math.min(parentState.tabPages.length - 1, Number(cdef.tabIndex ?? 0)));
+            targetContainer = parentState.tabPages[tIdx] || surfaceEl;
+          }
+        }
       }
+      targetContainer.appendChild(ctrlState.el);
     }
 
     hostEl.appendChild(surfaceEl);
@@ -1194,31 +1288,68 @@ async function mountVpApp({
             };
             img.src = resolved;
           }
+        } else if (method === 'set_pixel') {
+          const [px, py, color] = args;
+          ctx.fillStyle = color || '#ffffff';
+          ctx.fillRect(Math.floor(px), Math.floor(py), 1, 1);
         }
         return;
       }
 
       if (ctrlState.def.type === 'Sound') {
-        if (method === 'play_beep') {
-          synth.playTone(args[0], args[1], args[2]);
-        } else if (method === 'play_note') {
-          synth.playTone(synth.noteToFreq(args[0]), args[1], args[2], 'triangle');
-        } else if (method === 'play_effect') {
-          synth.playEffect(args[0], args[1]);
-        } else if (method === 'play_audio') {
-          const resolved = resolveMediaSource(args[0]);
+        if (method === 'play') {
+          const [source, vol, loop] = args;
+          const prev = activeAudios.get(ctrlId);
+          if (prev) {
+            try { prev.pause(); prev.currentTime = 0; } catch {}
+            activeAudios.delete(ctrlId);
+          }
+          const resolved = resolveMediaSource(source);
           if (resolved) {
             const audio = new window.Audio(resolved);
-            audio.volume = Math.max(0, Math.min(1, Number(args[1] ?? 0.5)));
-            activeAudios.add(audio);
-            audio.onended = () => activeAudios.delete(audio);
-            audio.play().catch(() => activeAudios.delete(audio));
+            audio.volume = Math.max(0, Math.min(1, Number(vol ?? 0.7)));
+            audio.loop = Boolean(loop);
+            activeAudios.set(ctrlId, audio);
+            audio.onended = () => {
+              if (!audio.loop) {
+                activeAudios.delete(ctrlId);
+                dispatchControlEvent(formId, ctrlId, 'on_end', []);
+              }
+            };
+            audio.play().catch(() => activeAudios.delete(ctrlId));
           }
-        } else if (method === 'stop_audio') {
-          for (const audio of activeAudios) {
-            try { audio.pause(); audio.currentTime = 0; } catch {}
+        } else if (method === 'stop') {
+          const prev = activeAudios.get(ctrlId);
+          if (prev) {
+            try { prev.pause(); prev.currentTime = 0; } catch {}
+            activeAudios.delete(ctrlId);
           }
-          activeAudios.clear();
+        }
+        return;
+      }
+
+      if (ctrlState.def.type === 'Music') {
+        if (method === 'play_beep') {
+          synth.playTone(args[0], args[1], args[2], args[3] || 'triangle');
+        } else if (method === 'play_note') {
+          synth.playTone(synth.noteToFreq(args[0]), args[1], args[2], args[3] || 'triangle');
+        } else if (method === 'play_melody') {
+          const [notes, tempo, vol, wave] = args;
+          const beatMs = Math.max(80, Math.round(60000 / Math.max(30, Number(tempo) || 120)));
+          const arr = Array.isArray(notes) ? notes : [];
+          arr.forEach((n, idx) => {
+            const token = String(n || '').trim();
+            if (!token || token === '-' || token.toUpperCase() === 'R') return;
+            synth.playTone(
+              synth.noteToFreq(token),
+              Math.round(beatMs * 0.85),
+              vol,
+              wave || 'triangle',
+              (idx * beatMs) / 1000
+            );
+          });
+        } else if (method === 'play_effect') {
+          synth.playEffect(args[0], args[1]);
         }
       }
     },
@@ -1340,6 +1471,20 @@ async function mountVpApp({
       const dataUrl = ctrlState.el.toDataURL('image/png');
       const idx = dataUrl.indexOf(',');
       return idx >= 0 ? dataUrl.slice(idx + 1) : '';
+    },
+
+    getCanvasPixelHex(formId, ctrlId, x, y) {
+      const formState = renderedForms.get(formId);
+      if (!formState) return '#000000';
+      const ctrlState = formState.controls.get(ctrlId);
+      if (!ctrlState || !ctrlState.el) return '#000000';
+      const ctx = ctrlState.el.getContext('2d');
+      if (!ctx) return '#000000';
+      const px = Math.max(0, Math.min(ctrlState.el.width - 1, Math.floor(x)));
+      const py = Math.max(0, Math.min(ctrlState.el.height - 1, Math.floor(y)));
+      const data = ctx.getImageData(px, py, 1, 1).data;
+      const toHex = (n) => n.toString(16).padStart(2, '0');
+      return `#${toHex(data[0])}${toHex(data[1])}${toHex(data[2])}`;
     },
 
     logError(tbStr, fileName, lineNo) {
@@ -1486,7 +1631,7 @@ exec(_compiled, _form_ns)
     for (const fState of renderedForms.values()) {
       stopFormTimers(fState);
     }
-    for (const audio of activeAudios) {
+    for (const audio of activeAudios.values()) {
       try { audio.pause(); } catch {}
     }
     activeAudios.clear();

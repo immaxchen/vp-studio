@@ -5,11 +5,11 @@ import { VPProject } from '../types/project';
 import calculatorRaw from './projects/calculator.vpproj?raw';
 import catchTheStarRaw from './projects/catch_the_star.vpproj?raw';
 import csvExplorerRaw from './projects/csv_data_explorer.vpproj?raw';
+import habitJournalRaw from './projects/daily_habit_journal.vpproj?raw';
 import miniPaintRaw from './projects/mini_paint.vpproj?raw';
+import mochiPetRaw from './projects/mochi_pet_care.vpproj?raw';
 import multiFormQuizRaw from './projects/multi_form_quiz.vpproj?raw';
-import pocketMoneyRaw from './projects/pocket_money_tracker.vpproj?raw';
 import todoListRaw from './projects/todo_list.vpproj?raw';
-import virtualPetRaw from './projects/virtual_pet_diary.vpproj?raw';
 
 export interface TemplateEntry {
   id: string;
@@ -48,7 +48,7 @@ export const STARTER_TEMPLATES: TemplateEntry[] = [
   {
     id: 'quiz',
     title: 'Multi-Form Python Quiz',
-    subtitle: '3 Forms + shared quiz_data.py module + ProgressBar + Sound FX.',
+    subtitle: '3 Forms, shared quiz_data.py, GroupBox auto-grouped Radios & Music.',
     badge: 'Multi-Form',
     accent: '#7c3aed',
     build: () => parseProjectFile(multiFormQuizRaw),
@@ -56,18 +56,10 @@ export const STARTER_TEMPLATES: TemplateEntry[] = [
   {
     id: 'canvas_game',
     title: 'Catch the Star (Game)',
-    subtitle: '2D Canvas graphics + Timer loop + keyboard/mouse + Sound FX.',
+    subtitle: '2D Canvas graphics, Timer loop, keyboard/mouse & retro 8-bit Music.',
     badge: 'Canvas Game',
     accent: '#d97706',
     build: () => parseProjectFile(catchTheStarRaw),
-  },
-  {
-    id: 'expense_tracker',
-    title: 'Pocket Money Tracker',
-    subtitle: 'Interactive Table + live Bar/Pie/Line Chart + DatePicker.',
-    badge: 'Data & Charts',
-    accent: '#059669',
-    build: () => parseProjectFile(pocketMoneyRaw),
   },
   {
     id: 'mini_paint',
@@ -78,17 +70,25 @@ export const STARTER_TEMPLATES: TemplateEntry[] = [
     build: () => parseProjectFile(miniPaintRaw),
   },
   {
-    id: 'virtual_pet',
-    title: 'Virtual Pet & Diary',
-    subtitle: 'Embedded Resources, dynamic Image swap, Panel, GroupBox, TextArea & Storage.',
+    id: 'habit_journal',
+    title: 'Daily Habit Journal',
+    subtitle: 'TabControl pages, scrollable Panel, DatePicker, TextArea & Storage.',
+    badge: 'Tabs + Storage',
+    accent: '#059669',
+    build: () => parseProjectFile(habitJournalRaw),
+  },
+  {
+    id: 'mochi_pet',
+    title: 'Mochi Pet Care',
+    subtitle: 'Embedded Resources (SVG + WAV + TXT), Image, GroupBox, Sound & Music.',
     badge: 'Resources',
     accent: '#e11d48',
-    build: () => parseProjectFile(virtualPetRaw),
+    build: () => parseProjectFile(mochiPetRaw),
   },
   {
     id: 'csv_pandas',
-    title: 'CSV Data Explorer (Pandas)',
-    subtitle: 'Upload CSV with FilePicker, analyze with pandas, chart & download.',
+    title: 'CSV Data Studio (Pandas)',
+    subtitle: 'Upload CSV with FilePicker, analyze with pandas, Chart & Export.',
     badge: 'Pandas + I/O',
     accent: '#9333ea',
     build: () => parseProjectFile(csvExplorerRaw),

@@ -47,7 +47,9 @@ export const NameControlModal: React.FC = () => {
       name.trim(),
       pendingPlacement.x,
       pendingPlacement.y,
-      def.captionProp ? caption : undefined
+      def.captionProp ? caption : undefined,
+      pendingPlacement.parentId ?? null,
+      pendingPlacement.tabIndex
     );
   };
 

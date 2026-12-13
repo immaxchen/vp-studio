@@ -25,6 +25,8 @@ export interface PendingPlacement {
   type: ControlType;
   x: number;
   y: number;
+  parentId?: string | null;
+  tabIndex?: number;
 }
 
 export interface EditorJumpTarget {
@@ -145,10 +147,28 @@ interface ProjectStoreState {
   deleteResource: (resourceId: string) => void;
 
   // Control operations
-  addControl: (type: ControlType, name: string, x: number, y: number, initialCaption?: string) => void;
+  addControl: (
+    type: ControlType,
+    name: string,
+    x: number,
+    y: number,
+    initialCaption?: string,
+    parentId?: string | null,
+    tabIndex?: number
+  ) => void;
   updateControl: (controlId: string, patch: Partial<ControlDef>, recordHistory?: boolean) => void;
   updateControlProp: (controlId: string, key: string, value: any, recordHistory?: boolean) => void;
-  moveOrResizeControls: (updates: Array<{ id: string; x?: number; y?: number; width?: number; height?: number }>) => void;
+  moveOrResizeControls: (
+    updates: Array<{
+      id: string;
+      x?: number;
+      y?: number;
+      width?: number;
+      height?: number;
+      parentId?: string | null;
+      tabIndex?: number;
+    }>
+  ) => void;
   renameControl: (controlId: string, newName: string) => { renamedCount: number };
   deleteControls: (controlIds: string[]) => void;
   copySelectedControls: () => void;
@@ -568,7 +588,7 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
     }));
   },
 
-  addControl: (type, name, x, y, initialCaption) => {
+  addControl: (type, name, x, y, initialCaption, parentId = null, tabIndex) => {
     const activeForm = get().getActiveForm();
     if (!activeForm) return;
     get().pushHistory();
@@ -580,13 +600,18 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
       props[def.captionProp] = initialCaption;
     }
 
-    const clampedX = Math.max(0, Math.min(Math.round(x), Math.max(0, activeForm.width - def.defaultWidth)));
-    const clampedY = Math.max(0, Math.min(Math.round(y), Math.max(0, activeForm.height - def.defaultHeight)));
+    const parentCtrl = parentId ? activeForm.controls.find((c) => c.id === parentId) : null;
+    const maxW = parentCtrl ? Math.max(40, parentCtrl.width - def.defaultWidth) : Math.max(0, activeForm.width - def.defaultWidth);
+    const maxH = parentCtrl ? Math.max(40, parentCtrl.height - def.defaultHeight) : Math.max(0, activeForm.height - def.defaultHeight);
+    const clampedX = Math.max(0, Math.min(Math.round(x), maxW));
+    const clampedY = Math.max(0, Math.min(Math.round(y), maxH));
 
     const newControl: ControlDef = {
       id: generateId('ctrl'),
       type,
       name,
+      parentId: def.isNonVisual ? null : parentId ?? null,
+      tabIndex: parentCtrl?.type === 'TabControl' ? (tabIndex ?? Number(parentCtrl.props.selected_index ?? 0)) : undefined,
       x: def.isNonVisual ? 0 : clampedX,
       y: def.isNonVisual ? 0 : clampedY,
       width: def.defaultWidth,
@@ -674,6 +699,8 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
                     y: u.y !== undefined ? Math.round(u.y) : c.y,
                     width: u.width !== undefined ? Math.max(20, Math.round(u.width)) : c.width,
                     height: u.height !== undefined ? Math.max(18, Math.round(u.height)) : c.height,
+                    parentId: u.parentId !== undefined ? u.parentId : c.parentId,
+                    tabIndex: u.parentId !== undefined ? u.tabIndex : u.tabIndex !== undefined ? u.tabIndex : c.tabIndex,
                   };
                 }),
               }
@@ -725,18 +752,29 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
     const activeForm = get().getActiveForm();
     if (!activeForm || controlIds.length === 0) return;
     get().pushHistory();
-    const setIds = new Set(controlIds);
+    // Cascade delete any children nested inside deleted containers
+    const toDelete = new Set(controlIds);
+    let expanded = true;
+    while (expanded) {
+      expanded = false;
+      for (const c of activeForm.controls) {
+        if (c.parentId && toDelete.has(c.parentId) && !toDelete.has(c.id)) {
+          toDelete.add(c.id);
+          expanded = true;
+        }
+      }
+    }
     set((s) => ({
       project: {
         ...s.project,
         forms: s.project.forms.map((f) =>
           f.id === activeForm.id
-            ? { ...f, controls: f.controls.filter((c) => !setIds.has(c.id)) }
+            ? { ...f, controls: f.controls.filter((c) => !toDelete.has(c.id)) }
             : f
         ),
         updatedAt: new Date().toISOString(),
       },
-      selectedControlIds: s.selectedControlIds.filter((id) => !setIds.has(id)),
+      selectedControlIds: s.selectedControlIds.filter((id) => !toDelete.has(id)),
       isDirty: true,
     }));
   },

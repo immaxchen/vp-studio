@@ -15,13 +15,88 @@
       "height": 410,
       "bgColor": "#0f172a",
       "controls": [
-        { "id": "c_g_score", "type": "Label", "name": "lbl_score", "x": 20, "y": 14, "width": 240, "height": 30, "zIndex": 1, "props": { "text": "Score: 0   Lives: 3", "font_size": 16, "text_color": "#f8fafc", "bg_color": "transparent", "align": "left", "bold": true, "italic": false, "visible": true } },
-        { "id": "c_g_start", "type": "Button", "name": "btn_start", "x": 390, "y": 12, "width": 110, "height": 32, "zIndex": 2, "props": { "text": "Start Game", "bg_color": "#10b981", "text_color": "#ffffff", "font_size": 13, "enabled": true, "visible": true } },
-        { "id": "c_g_canvas", "type": "Canvas", "name": "cvs_stage", "x": 20, "y": 56, "width": 480, "height": 334, "zIndex": 3, "props": { "bg_color": "#1e293b", "visible": true } },
-        { "id": "c_g_timer", "type": "Timer", "name": "tmr_loop", "x": 0, "y": 0, "width": 0, "height": 0, "zIndex": 4, "props": { "interval_ms": 30, "running": false } },
-        { "id": "c_g_snd", "type": "Sound", "name": "snd_fx", "x": 0, "y": 0, "width": 0, "height": 0, "zIndex": 5, "props": { "volume": 0.4 } }
+        {
+          "id": "c_g_score",
+          "type": "Label",
+          "name": "lbl_score",
+          "x": 20,
+          "y": 14,
+          "width": 240,
+          "height": 30,
+          "zIndex": 1,
+          "props": {
+            "text": "Score: 0   Lives: 3",
+            "font_size": 16,
+            "text_color": "#f8fafc",
+            "bg_color": "transparent",
+            "align": "left",
+            "bold": true,
+            "italic": false,
+            "visible": true
+          }
+        },
+        {
+          "id": "c_g_start",
+          "type": "Button",
+          "name": "btn_start",
+          "x": 390,
+          "y": 12,
+          "width": 110,
+          "height": 32,
+          "zIndex": 2,
+          "props": {
+            "text": "Start Game",
+            "bg_color": "#10b981",
+            "text_color": "#ffffff",
+            "font_size": 13,
+            "enabled": true,
+            "visible": true
+          }
+        },
+        {
+          "id": "c_g_canvas",
+          "type": "Canvas",
+          "name": "cvs_stage",
+          "x": 20,
+          "y": 56,
+          "width": 480,
+          "height": 334,
+          "zIndex": 3,
+          "props": {
+            "bg_color": "#1e293b",
+            "visible": true
+          }
+        },
+        {
+          "id": "c_g_timer",
+          "type": "Timer",
+          "name": "tmr_loop",
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0,
+          "zIndex": 4,
+          "props": {
+            "interval_ms": 30,
+            "running": false
+          }
+        },
+        {
+          "id": "c_g_snd",
+          "type": "Music",
+          "name": "mus_fx",
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0,
+          "zIndex": 5,
+          "props": {
+            "volume": 0.4,
+            "waveform": "square"
+          }
+        }
       ],
-      "code": "# Catch the Star — 2D Canvas + Timer + Sound Game!\nimport random\nfrom vp import form\n\nW, H = 480, 334\npaddle_x = 200\npaddle_w = 90\nstar_x = 240\nstar_y = 20\nstar_speed = 5\nscore = 0\nlives = 3\n\n\ndef draw_scene(game_over=False):\n    cvs = form.cvs_stage\n    cvs.clear(\"#1e293b\")\n    cvs.circle(star_x, star_y, 12, fill=\"#facc15\", stroke=\"#fef08a\", line_width=2)\n    cvs.rect(paddle_x, H - 24, paddle_w, 12, fill=\"#38bdf8\")\n    if game_over:\n        cvs.text(W // 2, H // 2 - 20, \"GAME OVER!\", color=\"#f87171\", size=30, align=\"center\")\n        cvs.text(W // 2, H // 2 + 20, f\"Final Score: {score}\", color=\"#e2e8f0\", size=18, align=\"center\")\n\n\n@form.on_load\ndef init():\n    draw_scene()\n    form.cvs_stage.text(W // 2, H // 2 - 12, \"Move mouse or Arrow keys — Click Start!\", color=\"#cbd5e1\", size=16, align=\"center\")\n\n\n@form.btn_start.on_click\ndef start_game():\n    global score, lives, star_x, star_y, star_speed\n    score = 0\n    lives = 3\n    star_speed = 5\n    star_x = random.randint(25, W - 25)\n    star_y = 20\n    form.lbl_score.text = f\"Score: {score}   Lives: {lives}\"\n    form.tmr_loop.start()\n\n\n@form.cvs_stage.on_mouse_move\ndef move_paddle(x, y):\n    global paddle_x\n    paddle_x = max(0, min(W - paddle_w, x - paddle_w // 2))\n\n\n@form.on_key_down\ndef key_move(key):\n    global paddle_x\n    if key == \"ArrowLeft\":\n        paddle_x = max(0, paddle_x - 28)\n    elif key == \"ArrowRight\":\n        paddle_x = min(W - paddle_w, paddle_x + 28)\n\n\n@form.tmr_loop.on_tick\ndef game_tick():\n    global star_x, star_y, score, lives, star_speed\n    star_y += star_speed\n\n    if star_y + 12 >= H - 24 and paddle_x <= star_x <= paddle_x + paddle_w:\n        score += 1\n        star_speed = min(13, 5 + score * 0.4)\n        star_x = random.randint(25, W - 25)\n        star_y = 15\n        form.snd_fx.play_effect(\"coin\")\n        form.lbl_score.text = f\"Score: {score}   Lives: {lives}\"\n    elif star_y > H + 12:\n        lives -= 1\n        star_x = random.randint(25, W - 25)\n        star_y = 15\n        form.snd_fx.play_effect(\"lose\")\n        form.lbl_score.text = f\"Score: {score}   Lives: {lives}\"\n        if lives <= 0:\n            form.tmr_loop.stop()\n            draw_scene(game_over=True)\n            return\n\n    draw_scene()\n"
+      "code": "# Catch the Star \u2014 2D Canvas + Timer + Music Game!\nimport random\nfrom vp import form\n\nW, H = 480, 334\npaddle_x = 200\npaddle_w = 90\nstar_x = 240\nstar_y = 20\nstar_speed = 5\nscore = 0\nlives = 3\n\n\ndef draw_scene(game_over=False):\n    cvs = form.cvs_stage\n    cvs.clear(\"#1e293b\")\n    cvs.circle(star_x, star_y, 12, fill=\"#facc15\", stroke=\"#fef08a\", line_width=2)\n    cvs.rect(paddle_x, H - 24, paddle_w, 12, fill=\"#38bdf8\")\n    if game_over:\n        cvs.text(W // 2, H // 2 - 20, \"GAME OVER!\", color=\"#f87171\", size=30, align=\"center\")\n        cvs.text(W // 2, H // 2 + 20, f\"Final Score: {score}\", color=\"#e2e8f0\", size=18, align=\"center\")\n\n\n@form.on_load\ndef init():\n    draw_scene()\n    form.cvs_stage.text(W // 2, H // 2 - 12, \"Move mouse or Arrow keys \u2014 Click Start!\", color=\"#cbd5e1\", size=16, align=\"center\")\n\n\n@form.btn_start.on_click\ndef start_game():\n    global score, lives, star_x, star_y, star_speed\n    score = 0\n    lives = 3\n    star_speed = 5\n    star_x = random.randint(25, W - 25)\n    star_y = 20\n    form.lbl_score.text = f\"Score: {score}   Lives: {lives}\"\n    form.tmr_loop.start()\n\n\n@form.cvs_stage.on_mouse_move\ndef move_paddle(x, y):\n    global paddle_x\n    paddle_x = max(0, min(W - paddle_w, x - paddle_w // 2))\n\n\n@form.on_key_down\ndef key_move(key):\n    global paddle_x\n    if key == \"ArrowLeft\":\n        paddle_x = max(0, paddle_x - 28)\n    elif key == \"ArrowRight\":\n        paddle_x = min(W - paddle_w, paddle_x + 28)\n\n\n@form.tmr_loop.on_tick\ndef game_tick():\n    global star_x, star_y, score, lives, star_speed\n    star_y += star_speed\n\n    if star_y + 12 >= H - 24 and paddle_x <= star_x <= paddle_x + paddle_w:\n        score += 1\n        star_speed = min(13, 5 + score * 0.4)\n        star_x = random.randint(25, W - 25)\n        star_y = 15\n        form.mus_fx.play_effect(\"coin\")\n        form.lbl_score.text = f\"Score: {score}   Lives: {lives}\"\n    elif star_y > H + 12:\n        lives -= 1\n        star_x = random.randint(25, W - 25)\n        star_y = 15\n        form.mus_fx.play_effect(\"lose\")\n        form.lbl_score.text = f\"Score: {score}   Lives: {lives}\"\n        if lives <= 0:\n            form.tmr_loop.stop()\n            draw_scene(game_over=True)\n            return\n\n    draw_scene()\n"
     }
   ]
 }

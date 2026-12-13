@@ -349,6 +349,16 @@ function registerVpProviders(monaco: any) {
               range,
             });
           }
+          if (ctrl.type === 'TabControl') {
+            suggestions.push({
+              label: 'selected_tab',
+              kind: monaco.languages.CompletionItemKind.Property,
+              detail: 'str | None',
+              documentation: 'Currently active tab title (get or set by name).',
+              insertText: 'selected_tab',
+              range,
+            });
+          }
           if (ctrl.type === 'FilePicker') {
             for (const fp of [
               { label: 'file_name', detail: 'str', doc: 'Uploaded file name (e.g. "scores.csv").' },

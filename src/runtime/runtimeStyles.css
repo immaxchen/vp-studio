@@ -172,7 +172,6 @@
   border-width: 1px;
   border-style: solid;
   border-radius: 6px;
-  padding: 14px 10px 8px;
 }
 
 .vp-ctrl-groupbox-title {
@@ -184,6 +183,77 @@
   font-weight: 600;
   color: #374151;
   background: #f8fafc;
+  pointer-events: none;
+}
+
+.vp-ctrl-groupbox-body {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.vp-ctrl-panel {
+  border-width: 1px;
+  border-style: solid;
+}
+
+.vp-ctrl-tabs {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #ffffff;
+}
+
+.vp-ctrl-tabs-bar {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  padding: 4px 6px 0;
+  background: #f1f5f9;
+  border-bottom: 1px solid #cbd5e1;
+  flex-shrink: 0;
+  height: 32px;
+  box-sizing: border-box;
+}
+
+.vp-ctrl-tab-btn {
+  padding: 4px 12px;
+  font-size: 12px;
+  font-weight: 500;
+  border: 1px solid transparent;
+  border-bottom: none;
+  border-radius: 5px 5px 0 0;
+  background: transparent;
+  color: #475569;
+  cursor: pointer;
+}
+
+.vp-ctrl-tab-btn:hover {
+  color: #0f172a;
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.vp-ctrl-tab-btn.active {
+  background: #ffffff;
+  color: #1d4ed8;
+  font-weight: 600;
+  border-color: #cbd5e1;
+  margin-bottom: -1px;
+  padding-bottom: 5px;
+}
+
+.vp-ctrl-tabs-pages {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+}
+
+.vp-ctrl-tabs-page {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
 }
 
 .vp-ctrl-table-wrap {

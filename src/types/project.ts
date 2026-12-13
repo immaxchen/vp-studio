@@ -19,16 +19,20 @@ export type ControlType =
   | 'Canvas'
   | 'GroupBox'
   | 'Panel'
+  | 'TabControl'
   | 'Table'
   | 'Chart'
   | 'Timer'
   | 'Sound'
+  | 'Music'
   | 'Storage';
 
 export interface ControlDef {
   id: string;
   type: ControlType;
   name: string;
+  parentId?: string | null;
+  tabIndex?: number;
   x: number;
   y: number;
   width: number;
@@ -91,6 +95,7 @@ export type PropertyEditorKind =
   | 'select'
   | 'stringList'
   | 'image'
+  | 'audio'
   | 'json';
 
 export interface PropertySchema {
@@ -127,6 +132,7 @@ export interface ControlTypeDef {
   captionProp?: string; // optional quick-caption property shown in New Control modal
   captionLabel?: string;
   isNonVisual?: boolean;
+  isContainer?: boolean;
   defaultWidth: number;
   defaultHeight: number;
   defaultProps: Record<string, any>;

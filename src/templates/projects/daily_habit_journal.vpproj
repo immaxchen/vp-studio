@@ -1,0 +1,281 @@
+{
+  "schemaVersion": 1,
+  "id": "tpl_habit_journal",
+  "name": "Daily Habit Journal",
+  "startupFormId": "form_habit",
+  "packages": [],
+  "modules": [],
+  "resources": [],
+  "updatedAt": "2026-12-13T00:00:00.000Z",
+  "forms": [
+    {
+      "id": "form_habit",
+      "name": "main_form",
+      "title": "Daily Habit Journal (TabControl + Panel + Storage)",
+      "width": 580,
+      "height": 420,
+      "bgColor": "#f8fafc",
+      "controls": [
+        {
+          "id": "c_h_tab",
+          "type": "TabControl",
+          "name": "tab_journal",
+          "x": 18,
+          "y": 16,
+          "width": 544,
+          "height": 386,
+          "zIndex": 1,
+          "props": {
+            "tabs": [
+              "Today's Entry",
+              "Saved Log"
+            ],
+            "selected_index": 0,
+            "bg_color": "#ffffff",
+            "enabled": true,
+            "visible": true
+          }
+        },
+        {
+          "id": "c_h_lbl_d",
+          "type": "Label",
+          "name": "lbl_date",
+          "parentId": "c_h_tab",
+          "tabIndex": 0,
+          "x": 18,
+          "y": 18,
+          "width": 70,
+          "height": 28,
+          "zIndex": 2,
+          "props": {
+            "text": "Date:",
+            "font_size": 13,
+            "text_color": "#334155",
+            "bg_color": "transparent",
+            "align": "left",
+            "bold": true,
+            "italic": false,
+            "visible": true
+          }
+        },
+        {
+          "id": "c_h_dtp",
+          "type": "DatePicker",
+          "name": "dtp_day",
+          "parentId": "c_h_tab",
+          "tabIndex": 0,
+          "x": 88,
+          "y": 16,
+          "width": 150,
+          "height": 32,
+          "zIndex": 3,
+          "props": {
+            "value": "2026-12-13",
+            "enabled": true,
+            "visible": true
+          }
+        },
+        {
+          "id": "c_h_lbl_m",
+          "type": "Label",
+          "name": "lbl_mins",
+          "parentId": "c_h_tab",
+          "tabIndex": 0,
+          "x": 260,
+          "y": 18,
+          "width": 135,
+          "height": 28,
+          "zIndex": 4,
+          "props": {
+            "text": "Coding Minutes:",
+            "font_size": 13,
+            "text_color": "#334155",
+            "bg_color": "transparent",
+            "align": "left",
+            "bold": true,
+            "italic": false,
+            "visible": true
+          }
+        },
+        {
+          "id": "c_h_num",
+          "type": "NumberInput",
+          "name": "num_minutes",
+          "parentId": "c_h_tab",
+          "tabIndex": 0,
+          "x": 400,
+          "y": 16,
+          "width": 120,
+          "height": 32,
+          "zIndex": 5,
+          "props": {
+            "value": 30,
+            "min": 0,
+            "max": 600,
+            "step": 5,
+            "enabled": true,
+            "visible": true
+          }
+        },
+        {
+          "id": "c_h_lbl_n",
+          "type": "Label",
+          "name": "lbl_note",
+          "parentId": "c_h_tab",
+          "tabIndex": 0,
+          "x": 18,
+          "y": 62,
+          "width": 260,
+          "height": 24,
+          "zIndex": 6,
+          "props": {
+            "text": "What did you build or learn today?",
+            "font_size": 13,
+            "text_color": "#334155",
+            "bg_color": "transparent",
+            "align": "left",
+            "bold": true,
+            "italic": false,
+            "visible": true
+          }
+        },
+        {
+          "id": "c_h_txa",
+          "type": "TextArea",
+          "name": "txa_reflection",
+          "parentId": "c_h_tab",
+          "tabIndex": 0,
+          "x": 18,
+          "y": 92,
+          "width": 502,
+          "height": 190,
+          "zIndex": 7,
+          "props": {
+            "value": "",
+            "placeholder": "Write your daily coding reflection here...",
+            "readonly": false,
+            "font_size": 13,
+            "enabled": true,
+            "visible": true
+          }
+        },
+        {
+          "id": "c_h_save",
+          "type": "Button",
+          "name": "btn_save_entry",
+          "parentId": "c_h_tab",
+          "tabIndex": 0,
+          "x": 370,
+          "y": 298,
+          "width": 150,
+          "height": 36,
+          "zIndex": 8,
+          "props": {
+            "text": "Save Entry",
+            "bg_color": "#2563eb",
+            "text_color": "#ffffff",
+            "font_size": 13,
+            "enabled": true,
+            "visible": true
+          }
+        },
+        {
+          "id": "c_h_pnl",
+          "type": "Panel",
+          "name": "pnl_log",
+          "parentId": "c_h_tab",
+          "tabIndex": 1,
+          "x": 18,
+          "y": 18,
+          "width": 504,
+          "height": 266,
+          "zIndex": 9,
+          "props": {
+            "bg_color": "#f8fafc",
+            "border_color": "#cbd5e1",
+            "auto_scroll": true,
+            "enabled": true,
+            "visible": true
+          }
+        },
+        {
+          "id": "c_h_log_lbl",
+          "type": "Label",
+          "name": "lbl_history",
+          "parentId": "c_h_pnl",
+          "x": 14,
+          "y": 12,
+          "width": 468,
+          "height": 420,
+          "zIndex": 10,
+          "props": {
+            "text": "No entries saved yet.",
+            "font_size": 13,
+            "text_color": "#1e293b",
+            "bg_color": "transparent",
+            "align": "left",
+            "bold": false,
+            "italic": false,
+            "visible": true
+          }
+        },
+        {
+          "id": "c_h_total",
+          "type": "Label",
+          "name": "lbl_total_mins",
+          "parentId": "c_h_tab",
+          "tabIndex": 1,
+          "x": 18,
+          "y": 300,
+          "width": 320,
+          "height": 30,
+          "zIndex": 11,
+          "props": {
+            "text": "Total logged: 0 mins",
+            "font_size": 14,
+            "text_color": "#0f172a",
+            "bg_color": "transparent",
+            "align": "left",
+            "bold": true,
+            "italic": false,
+            "visible": true
+          }
+        },
+        {
+          "id": "c_h_clear",
+          "type": "Button",
+          "name": "btn_clear_log",
+          "parentId": "c_h_tab",
+          "tabIndex": 1,
+          "x": 402,
+          "y": 298,
+          "width": 120,
+          "height": 34,
+          "zIndex": 12,
+          "props": {
+            "text": "Clear Log",
+            "bg_color": "#ef4444",
+            "text_color": "#ffffff",
+            "font_size": 12,
+            "enabled": true,
+            "visible": true
+          }
+        },
+        {
+          "id": "c_h_stg",
+          "type": "Storage",
+          "name": "stg_journal",
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0,
+          "zIndex": 13,
+          "props": {
+            "namespace": "vp_habit_journal"
+          }
+        }
+      ],
+      "code": "# Daily Habit Journal \u2014 TabControl + Scrollable Panel + DatePicker + NumberInput + TextArea + Storage\nfrom vp import form, alert, confirm\n\n\ndef render_history():\n    entries = form.stg_journal.get(\"entries\", [])\n    if not entries:\n        form.lbl_history.text = \"No entries saved yet. Add one on Today's Entry tab!\"\n        form.lbl_total_mins.text = \"Total logged: 0 mins\"\n        return\n\n    lines = []\n    total_mins = 0\n    for e in reversed(entries):\n        total_mins += int(e.get(\"minutes\", 0))\n        lines.append(f\"[{e['date']}] {e['minutes']} min\\n{e['note']}\\n\")\n\n    form.lbl_history.text = \"\\n\".join(lines)\n    form.lbl_total_mins.text = f\"Total logged: {total_mins} mins ({len(entries)} entries)\"\n\n\n@form.on_load\ndef init():\n    render_history()\n\n\n@form.btn_save_entry.on_click\ndef save_entry():\n    note = form.txa_reflection.value.strip()\n    if not note:\n        alert(\"Write a quick note about what you built today!\")\n        return\n\n    entries = form.stg_journal.get(\"entries\", [])\n    entries.append({\n        \"date\": form.dtp_day.value,\n        \"minutes\": int(form.num_minutes.value),\n        \"note\": note,\n    })\n    form.stg_journal.set(\"entries\", entries)\n    form.txa_reflection.value = \"\"\n    render_history()\n    # Switch straight to the Saved Log tab!\n    form.tab_journal.selected_index = 1\n\n\n@form.btn_clear_log.on_click\ndef clear_log():\n    if confirm(\"Clear all saved journal entries?\"):\n        form.stg_journal.remove(\"entries\")\n        render_history()\n"
+    }
+  ]
+}

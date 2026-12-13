@@ -1,0 +1,256 @@
+{
+  "schemaVersion": 1,
+  "id": "tpl_mochi_pet",
+  "name": "Mochi Pet Care",
+  "startupFormId": "form_pet",
+  "packages": [],
+  "modules": [],
+  "updatedAt": "2026-12-13T00:00:00.000Z",
+  "resources": [
+    {
+      "id": "res_pet_happy",
+      "name": "pet_happy.svg",
+      "mimeType": "image/svg+xml",
+      "size": 1107,
+      "dataUrl": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCAxODAgMTgwJz4KICA8cmVjdCB3aWR0aD0nMTgwJyBoZWlnaHQ9JzE4MCcgcng9JzI0JyBmaWxsPScjZmVmM2M3Jy8+CiAgPHBvbHlnb24gcG9pbnRzPSczOCw3NiA1MiwyNiA4NCw1OCcgZmlsbD0nI2Y1OWUwYicvPgogIDxwb2x5Z29uIHBvaW50cz0nMTQyLDc2IDEyOCwyNiA5Niw1OCcgZmlsbD0nI2Y1OWUwYicvPgogIDxwb2x5Z29uIHBvaW50cz0nNDYsNjggNTUsMzggNzUsNTgnIGZpbGw9JyNmZGU2OGEnLz4KICA8cG9seWdvbiBwb2ludHM9JzEzNCw2OCAxMjUsMzggMTA1LDU4JyBmaWxsPScjZmRlNjhhJy8+CiAgPGNpcmNsZSBjeD0nOTAnIGN5PScxMDInIHI9JzU0JyBmaWxsPScjZjU5ZTBiJy8+CiAgPGVsbGlwc2UgY3g9JzkwJyBjeT0nMTE2JyByeD0nMzInIHJ5PScyNCcgZmlsbD0nI2ZlZjNjNycvPgogIDxwYXRoIGQ9J002Miw5MiBRNzAsODIgNzgsOTInIHN0cm9rZT0nIzFlMjkzYicgc3Ryb2tlLXdpZHRoPSc1JyBmaWxsPSdub25lJyBzdHJva2UtbGluZWNhcD0ncm91bmQnLz4KICA8cGF0aCBkPSdNMTAyLDkyIFExMTAsODIgMTE4LDkyJyBzdHJva2U9JyMxZTI5M2InIHN0cm9rZS13aWR0aD0nNScgZmlsbD0nbm9uZScgc3Ryb2tlLWxpbmVjYXA9J3JvdW5kJy8+CiAgPGNpcmNsZSBjeD0nNTgnIGN5PScxMDYnIHI9JzcnIGZpbGw9JyNmZGE0YWYnIG9wYWNpdHk9JzAuNycvPgogIDxjaXJjbGUgY3g9JzEyMicgY3k9JzEwNicgcj0nNycgZmlsbD0nI2ZkYTRhZicgb3BhY2l0eT0nMC43Jy8+CiAgPHBvbHlnb24gcG9pbnRzPSc4NCwxMDQgOTYsMTA0IDkwLDExMScgZmlsbD0nI2VjNDg5OScvPgogIDxwYXRoIGQ9J003OCwxMTYgUTkwLDEyOCAxMDIsMTE2JyBzdHJva2U9JyMxZTI5M2InIHN0cm9rZS13aWR0aD0nNCcgZmlsbD0nbm9uZScgc3Ryb2tlLWxpbmVjYXA9J3JvdW5kJy8+CiAgPHRleHQgeD0nOTAnIHk9JzE3MCcgdGV4dC1hbmNob3I9J21pZGRsZScgZm9udC1mYW1pbHk9J1NlZ29lIFVJLHNhbnMtc2VyaWYnIGZvbnQtc2l6ZT0nMTQnIGZvbnQtd2VpZ2h0PSc3MDAnIGZpbGw9JyNiNDUzMDknPkhhcHB5ITwvdGV4dD4KPC9zdmc+"
+    },
+    {
+      "id": "res_pet_hungry",
+      "name": "pet_hungry.svg",
+      "mimeType": "image/svg+xml",
+      "size": 927,
+      "dataUrl": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCAxODAgMTgwJz4KICA8cmVjdCB3aWR0aD0nMTgwJyBoZWlnaHQ9JzE4MCcgcng9JzI0JyBmaWxsPScjZmVlMmUyJy8+CiAgPHBvbHlnb24gcG9pbnRzPSczOCw3NiA1MiwyNiA4NCw1OCcgZmlsbD0nI2Y1OWUwYicvPgogIDxwb2x5Z29uIHBvaW50cz0nMTQyLDc2IDEyOCwyNiA5Niw1OCcgZmlsbD0nI2Y1OWUwYicvPgogIDxwb2x5Z29uIHBvaW50cz0nNDYsNjggNTUsMzggNzUsNTgnIGZpbGw9JyNmZGU2OGEnLz4KICA8cG9seWdvbiBwb2ludHM9JzEzNCw2OCAxMjUsMzggMTA1LDU4JyBmaWxsPScjZmRlNjhhJy8+CiAgPGNpcmNsZSBjeD0nOTAnIGN5PScxMDInIHI9JzU0JyBmaWxsPScjZjU5ZTBiJy8+CiAgPGVsbGlwc2UgY3g9JzkwJyBjeT0nMTE2JyByeD0nMzInIHJ5PScyNCcgZmlsbD0nI2ZlZjNjNycvPgogIDxjaXJjbGUgY3g9JzcwJyBjeT0nOTInIHI9JzcnIGZpbGw9JyMxZTI5M2InLz4KICA8Y2lyY2xlIGN4PScxMTAnIGN5PSc5Micgcj0nNycgZmlsbD0nIzFlMjkzYicvPgogIDxjaXJjbGUgY3g9JzcyJyBjeT0nOTAnIHI9JzIuNScgZmlsbD0nI2ZmZmZmZicvPgogIDxjaXJjbGUgY3g9JzExMicgY3k9JzkwJyByPScyLjUnIGZpbGw9JyNmZmZmZmYnLz4KICA8cG9seWdvbiBwb2ludHM9Jzg0LDEwNCA5NiwxMDQgOTAsMTExJyBmaWxsPScjZWM0ODk5Jy8+CiAgPGVsbGlwc2UgY3g9JzkwJyBjeT0nMTIxJyByeD0nMTAnIHJ5PSc3JyBmaWxsPScjZWY0NDQ0Jy8+CiAgPHRleHQgeD0nOTAnIHk9JzE3MCcgdGV4dC1hbmNob3I9J21pZGRsZScgZm9udC1mYW1pbHk9J1NlZ29lIFVJLHNhbnMtc2VyaWYnIGZvbnQtc2l6ZT0nMTQnIGZvbnQtd2VpZ2h0PSc3MDAnIGZpbGw9JyNiOTFjMWMnPkh1bmdyeS4uLjwvdGV4dD4KPC9zdmc+"
+    },
+    {
+      "id": "res_pet_sleep",
+      "name": "pet_sleeping.svg",
+      "mimeType": "image/svg+xml",
+      "size": 1219,
+      "dataUrl": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCAxODAgMTgwJz4KICA8cmVjdCB3aWR0aD0nMTgwJyBoZWlnaHQ9JzE4MCcgcng9JzI0JyBmaWxsPScjZTBlN2ZmJy8+CiAgPHBvbHlnb24gcG9pbnRzPSczOCw3NiA1MiwyNiA4NCw1OCcgZmlsbD0nI2Y1OWUwYicvPgogIDxwb2x5Z29uIHBvaW50cz0nMTQyLDc2IDEyOCwyNiA5Niw1OCcgZmlsbD0nI2Y1OWUwYicvPgogIDxwb2x5Z29uIHBvaW50cz0nNDYsNjggNTUsMzggNzUsNTgnIGZpbGw9JyNmZGU2OGEnLz4KICA8cG9seWdvbiBwb2ludHM9JzEzNCw2OCAxMjUsMzggMTA1LDU4JyBmaWxsPScjZmRlNjhhJy8+CiAgPGNpcmNsZSBjeD0nOTAnIGN5PScxMDInIHI9JzU0JyBmaWxsPScjZjU5ZTBiJy8+CiAgPGVsbGlwc2UgY3g9JzkwJyBjeT0nMTE2JyByeD0nMzInIHJ5PScyNCcgZmlsbD0nI2ZlZjNjNycvPgogIDxwYXRoIGQ9J002Miw5NCBRNzAsMTAwIDc4LDk0JyBzdHJva2U9JyMxZTI5M2InIHN0cm9rZS13aWR0aD0nNC41JyBmaWxsPSdub25lJyBzdHJva2UtbGluZWNhcD0ncm91bmQnLz4KICA8cGF0aCBkPSdNMTAyLDk0IFExMTAsMTAwIDExOCw5NCcgc3Ryb2tlPScjMWUyOTNiJyBzdHJva2Utd2lkdGg9JzQuNScgZmlsbD0nbm9uZScgc3Ryb2tlLWxpbmVjYXA9J3JvdW5kJy8+CiAgPHBvbHlnb24gcG9pbnRzPSc4NCwxMDUgOTYsMTA1IDkwLDExMScgZmlsbD0nI2VjNDg5OScvPgogIDxwYXRoIGQ9J004NCwxMTkgUTkwLDEyMyA5NiwxMTknIHN0cm9rZT0nIzFlMjkzYicgc3Ryb2tlLXdpZHRoPSczLjUnIGZpbGw9J25vbmUnIHN0cm9rZS1saW5lY2FwPSdyb3VuZCcvPgogIDx0ZXh0IHg9JzEzOCcgeT0nNDQnIGZvbnQtZmFtaWx5PSdTZWdvZSBVSSxzYW5zLXNlcmlmJyBmb250LXNpemU9JzE4JyBmb250LXdlaWdodD0nODAwJyBmaWxsPScjNDMzOGNhJz5aPC90ZXh0PgogIDx0ZXh0IHg9JzE1MicgeT0nMzAnIGZvbnQtZmFtaWx5PSdTZWdvZSBVSSxzYW5zLXNlcmlmJyBmb250LXNpemU9JzEzJyBmb250LXdlaWdodD0nODAwJyBmaWxsPScjNjM2NmYxJz56PC90ZXh0PgogIDx0ZXh0IHg9JzkwJyB5PScxNzAnIHRleHQtYW5jaG9yPSdtaWRkbGUnIGZvbnQtZmFtaWx5PSdTZWdvZSBVSSxzYW5zLXNlcmlmJyBmb250LXNpemU9JzE0JyBmb250LXdlaWdodD0nNzAwJyBmaWxsPScjMzczMGEzJz5TbGVlcGluZyBaeno8L3RleHQ+Cjwvc3ZnPg=="
+    },
+    {
+      "id": "res_pet_chime",
+      "name": "chime.wav",
+      "mimeType": "audio/wav",
+      "size": 5164,
+      "dataUrl": "data:audio/wav;base64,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"
+    },
+    {
+      "id": "res_pet_tip",
+      "name": "tip.txt",
+      "mimeType": "text/plain",
+      "size": 79,
+      "dataUrl": "data:text/plain;base64,VGlwOiBGZWVkIHBsYXlzIGFuIGVtYmVkZGVkIFdBViB2aWEgU291bmQsIHdoaWxlIFNpbmcgcGxheXMgYSBtZWxvZHkgdmlhIE11c2ljIQ=="
+    }
+  ],
+  "forms": [
+    {
+      "id": "form_pet",
+      "name": "main_form",
+      "title": "Mochi Pet Care (Resources + Sound + Music)",
+      "width": 440,
+      "height": 420,
+      "bgColor": "#f8fafc",
+      "controls": [
+        {
+          "id": "c_m_grp",
+          "type": "GroupBox",
+          "name": "grp_pet",
+          "x": 20,
+          "y": 16,
+          "width": 400,
+          "height": 344,
+          "zIndex": 1,
+          "props": {
+            "title": "Mochi the Python Pet",
+            "bg_color": "#ffffff",
+            "border_color": "#cbd5e1",
+            "enabled": true,
+            "visible": true
+          }
+        },
+        {
+          "id": "c_m_img",
+          "type": "Image",
+          "name": "img_pet",
+          "parentId": "c_m_grp",
+          "x": 110,
+          "y": 24,
+          "width": 180,
+          "height": 180,
+          "zIndex": 2,
+          "props": {
+            "src": "/vp_resources/pet_happy.svg",
+            "fit": "contain",
+            "visible": true
+          }
+        },
+        {
+          "id": "c_m_mood",
+          "type": "Label",
+          "name": "lbl_mood",
+          "parentId": "c_m_grp",
+          "x": 20,
+          "y": 212,
+          "width": 360,
+          "height": 26,
+          "zIndex": 3,
+          "props": {
+            "text": "Mood: Happy & playful!",
+            "font_size": 14,
+            "text_color": "#1e293b",
+            "bg_color": "transparent",
+            "align": "center",
+            "bold": true,
+            "italic": false,
+            "visible": true
+          }
+        },
+        {
+          "id": "c_m_prg",
+          "type": "ProgressBar",
+          "name": "prg_energy",
+          "parentId": "c_m_grp",
+          "x": 40,
+          "y": 244,
+          "width": 320,
+          "height": 22,
+          "zIndex": 4,
+          "props": {
+            "value": 75,
+            "max": 100,
+            "color": "#10b981",
+            "show_text": true,
+            "visible": true
+          }
+        },
+        {
+          "id": "c_m_feed",
+          "type": "Button",
+          "name": "btn_feed",
+          "parentId": "c_m_grp",
+          "x": 22,
+          "y": 284,
+          "width": 80,
+          "height": 36,
+          "zIndex": 5,
+          "props": {
+            "text": "Feed",
+            "bg_color": "#f59e0b",
+            "text_color": "#ffffff",
+            "font_size": 13,
+            "enabled": true,
+            "visible": true
+          }
+        },
+        {
+          "id": "c_m_play",
+          "type": "Button",
+          "name": "btn_play",
+          "parentId": "c_m_grp",
+          "x": 114,
+          "y": 284,
+          "width": 80,
+          "height": 36,
+          "zIndex": 6,
+          "props": {
+            "text": "Play",
+            "bg_color": "#2563eb",
+            "text_color": "#ffffff",
+            "font_size": 13,
+            "enabled": true,
+            "visible": true
+          }
+        },
+        {
+          "id": "c_m_nap",
+          "type": "Button",
+          "name": "btn_nap",
+          "parentId": "c_m_grp",
+          "x": 206,
+          "y": 284,
+          "width": 80,
+          "height": 36,
+          "zIndex": 7,
+          "props": {
+            "text": "Nap",
+            "bg_color": "#6366f1",
+            "text_color": "#ffffff",
+            "font_size": 13,
+            "enabled": true,
+            "visible": true
+          }
+        },
+        {
+          "id": "c_m_sing",
+          "type": "Button",
+          "name": "btn_sing",
+          "parentId": "c_m_grp",
+          "x": 298,
+          "y": 284,
+          "width": 80,
+          "height": 36,
+          "zIndex": 8,
+          "props": {
+            "text": "Sing",
+            "bg_color": "#ec4899",
+            "text_color": "#ffffff",
+            "font_size": 13,
+            "enabled": true,
+            "visible": true
+          }
+        },
+        {
+          "id": "c_m_tip",
+          "type": "Label",
+          "name": "lbl_tip",
+          "x": 20,
+          "y": 372,
+          "width": 400,
+          "height": 34,
+          "zIndex": 9,
+          "props": {
+            "text": "",
+            "font_size": 11,
+            "text_color": "#64748b",
+            "bg_color": "transparent",
+            "align": "center",
+            "bold": false,
+            "italic": false,
+            "visible": true
+          }
+        },
+        {
+          "id": "c_m_snd",
+          "type": "Sound",
+          "name": "snd_chime",
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0,
+          "zIndex": 10,
+          "props": {
+            "src": "/vp_resources/chime.wav",
+            "volume": 0.7,
+            "loop": false
+          }
+        },
+        {
+          "id": "c_m_mus",
+          "type": "Music",
+          "name": "mus_melody",
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0,
+          "zIndex": 11,
+          "props": {
+            "volume": 0.45,
+            "waveform": "triangle"
+          }
+        }
+      ],
+      "code": "# Mochi Pet Care \u2014 Embedded Resources (SVG + WAV + TXT), Image, GroupBox, Sound & Music!\nfrom vp import form, resources\n\nenergy = 75\nmood = \"happy\"\n\n\ndef refresh_pet():\n    global mood\n    if mood == \"sleeping\":\n        form.img_pet.src = resources.path(\"pet_sleeping.svg\")\n        form.lbl_mood.text = \"Mood: Taking a cozy nap\"\n    elif energy < 40:\n        mood = \"hungry\"\n        form.img_pet.src = resources.path(\"pet_hungry.svg\")\n        form.lbl_mood.text = \"Mood: Hungry! Give me a snack!\"\n    else:\n        mood = \"happy\"\n        form.img_pet.src = resources.path(\"pet_happy.svg\")\n        form.lbl_mood.text = \"Mood: Happy & playful!\"\n    form.prg_energy.value = energy\n\n\n@form.on_load\ndef init():\n    form.lbl_tip.text = resources.text(\"tip.txt\")\n    refresh_pet()\n\n\n@form.btn_feed.on_click\ndef feed_pet():\n    global energy, mood\n    mood = \"happy\"\n    energy = min(100, energy + 20)\n    form.snd_chime.play()  # Plays embedded chime.wav via Sound control!\n    refresh_pet()\n\n\n@form.btn_play.on_click\ndef play_pet():\n    global energy, mood\n    mood = \"happy\"\n    energy = max(10, energy - 20)\n    form.mus_melody.play_effect(\"coin\")\n    refresh_pet()\n\n\n@form.btn_nap.on_click\ndef nap_pet():\n    global energy, mood\n    mood = \"sleeping\"\n    energy = min(100, energy + 15)\n    form.mus_melody.play_note(\"C4\", 260)\n    refresh_pet()\n\n\n@form.btn_sing.on_click\ndef sing_song():\n    form.mus_melody.play_melody([\"C5\", \"E5\", \"G5\", \"C6\", \"G5\", \"C6\"], tempo=190)\n"
+    }
+  ]
+}

@@ -69,13 +69,13 @@ from vp import form, resources
 
 # One unified path model — works everywhere!
 form.img_pet.src = resources.path("pet_happy.svg")       # Dynamic image swap
-form.snd_fx.play_audio(resources.path("meow.mp3"))       # Custom audio clip
+form.snd_chime.play(resources.path("chime.wav"))         # Custom audio clip (or set snd.src & call snd.play())
 form.cvs_stage.image(10, 10, 80, 80, resources.path("hero.png"))
-tips = resources.text("pet_tips.txt")                    # Read embedded text
+tips = resources.text("tip.txt")                         # Read embedded text
 # Also works directly with open(resources.path(...)) or pandas.read_csv(resources.path(...))!
 ```
 
-> **Unified Media Sources**: `Image.src`, `Sound.play_audio(...)`, and `Canvas.image(...)` all accept **4 sources** seamlessly: embedded resources (`resources.path("...")`), uploaded PC files (`form.fpc_file.path`), virtual-disk files (`"chart.png"`), or external `https://` URLs!
+> **Unified Media Sources**: `Image.src`, `Sound.src` / `Sound.play(...)`, and `Canvas.image(...)` all accept **4 sources** seamlessly: embedded resources (`resources.path("...")`), uploaded PC files (`form.fpc_file.path`), virtual-disk files (`"chart.png"`), or external `https://` URLs!
 
 ### Third-Party Packages (Package Manager)
 Click the **Package icon** in the **Project Explorer** header (or `+ Add packages...`) to search and add any of the 330+ official Pyodide libraries (`pandas`, `numpy`, `matplotlib`, `pillow`, `scipy`, `sympy`, `scikit-learn`, `beautifulsoup4`, etc.).
@@ -100,7 +100,7 @@ from helpers import calculate_grade
 
 ---
 
-## 3. Controls Reference (All 23 Controls)
+## 3. Controls Reference (All 25 Controls)
 
 All visual controls share common geometry/visibility properties (`x`, `y`, `width`, `height`, `visible`).
 
@@ -158,9 +158,10 @@ def sync_bar():
 | Control | Prefix | Properties | Methods | Events |
 | :--- | :--- | :--- | :--- | :--- |
 | **Image** | `img_` | `src` (`str` — `resources.path(...)`, uploaded file, virtual disk path, or URL), `fit` (`"contain"\|"cover"\|"fill"`), `visible` (`bool`) | — | `on_click` |
-| **Canvas** | `cvs_` | `bg_color` (`str`), `width` (`int`), `height` (`int`), `visible` (`bool`) | `clear(color=None)`<br>`rect(x, y, w, h, fill="#3b82f6", stroke=None, line_width=2)`<br>`circle(x, y, r, fill="#facc15", stroke=None, line_width=2)`<br>`line(x1, y1, x2, y2, color="#ffffff", width=2)`<br>`text(x, y, text, color="#ffffff", size=16, align="left")`<br>`image(x, y, w, h, src)`<br>`to_bytes() -> bytes` (PNG image) | `on_click(x, y)`, `on_mouse_down(x, y)`, `on_mouse_move(x, y)`, `on_mouse_up(x, y)` |
-| **GroupBox** | `grp_` | `title` (`str`), `bg_color` (`str`), `border_color` (`str`), `visible` (`bool`) | — | — |
-| **Panel** | `pnl_` | `bg_color` (`str`), `border_color` (`str`), `border_radius` (`int`), `visible` (`bool`) | — | `on_click` |
+| **Canvas** | `cvs_` | `bg_color` (`str`), `width` (`int`), `height` (`int`), `visible` (`bool`) | `clear(color=None)`<br>`rect(x, y, w, h, fill="#3b82f6", stroke=None, line_width=2)`<br>`circle(x, y, r, fill="#facc15", stroke=None, line_width=2)`<br>`line(x1, y1, x2, y2, color="#ffffff", width=2)`<br>`text(x, y, text, color="#ffffff", size=16, align="left")`<br>`image(x, y, w, h, src)`<br>`set_pixel(x, y, color)` / `get_pixel(x, y) -> str`<br>`to_bytes() -> bytes` (PNG image) | `on_click(x, y)`, `on_mouse_down(x, y)`, `on_mouse_move(x, y)`, `on_mouse_up(x, y)` |
+| **GroupBox** | `grp_` | `title` (`str`), `bg_color` (`str`), `border_color` (`str`), `enabled` (`bool`), `visible` (`bool`) | True container: moves/hides children together & auto-groups child `RadioButton`s | — |
+| **Panel** | `pnl_` | `bg_color` (`str`), `border_color` (`str`), `auto_scroll` (`bool`), `enabled` (`bool`), `visible` (`bool`) | True container with optional scrollbars (`auto_scroll = True`) | `on_click` |
+| **TabControl** | `tab_` | `tabs` (`list[str]`), `selected_index` (`int`), `selected_tab` (`str`), `bg_color` (`str`), `enabled` (`bool`), `visible` (`bool`) | True multi-page container: click tabs in Designer to place controls per page | `on_change` |
 
 ```python
 @form.cvs_board.on_click
@@ -191,7 +192,8 @@ System controls appear in the **System Tray** below the Form Designer and have n
 | Control | Prefix | Properties | Methods | Events |
 | :--- | :--- | :--- | :--- | :--- |
 | **Timer** | `tmr_` | `interval_ms` (`int`, min `16`), `running` (`bool`) | `start()`, `stop()` | `on_tick` |
-| **Sound** | `snd_` | `volume` (`float`, `0.0`–`1.0`) | `play_beep(freq=440, duration_ms=150)`<br>`play_note(note="C4", duration_ms=200)`<br>`play_effect(name="coin")` (`"click"`, `"coin"`, `"win"`, `"lose"`)<br>`play_audio(source)` / `stop_audio()` | — |
+| **Sound** | `snd_` | `src` (`str` — resource/upload/virtual disk/URL), `volume` (`float`, `0.0`–`1.0`), `loop` (`bool`) | `play(source=None)`<br>`stop()` | `on_end` |
+| **Music** | `mus_` | `volume` (`float`, `0.0`–`1.0`), `waveform` (`"triangle"\|"sine"\|"square"\|"sawtooth"`) | `play_beep(freq=440, duration_ms=150)`<br>`play_note(note="C4", duration_ms=200)`<br>`play_melody(notes, tempo=120)`<br>`play_effect(name="coin")` (`"click"`, `"coin"`, `"win"`, `"lose"`) | — |
 | **Storage** | `stg_` | `namespace` (`str`) | `get(key, default=None)`, `set(key, value)`, `remove(key)`, `keys()` | — |
 
 ```python

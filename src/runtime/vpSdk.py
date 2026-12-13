@@ -323,6 +323,18 @@ class CanvasControlProxy(ControlProxy):
                 json.dumps([x, y, w, h, str(src)]),
             )
 
+    def set_pixel(self, x, y, color="#ffffff"):
+        if _bridge is not None:
+            _bridge.callControlMethod(
+                self._form_id, self._id, "set_pixel",
+                json.dumps([int(x), int(y), str(color)]),
+            )
+
+    def get_pixel(self, x, y):
+        if _bridge is None:
+            return "#000000"
+        return str(_bridge.getCanvasPixelHex(self._form_id, self._id, int(x), int(y)))
+
     def to_bytes(self):
         if _bridge is None:
             return b""
@@ -330,6 +342,44 @@ class CanvasControlProxy(ControlProxy):
         if not b64:
             return b""
         return base64.b64decode(b64)
+
+
+class TabControlProxy(ControlProxy):
+    def __init__(self, form_id, ctrl_id, name, ctrl_type, initial_props):
+        super().__init__(form_id, ctrl_id, name, ctrl_type, initial_props)
+        raw_tabs = list(initial_props.get("tabs", ["Tab 1", "Tab 2"]))
+        self._props["tabs"] = ReactiveList(raw_tabs, on_change=lambda lst: self._sync("tabs", lst))
+        self._props.setdefault("selected_index", 0)
+
+    @property
+    def tabs(self):
+        return self._props["tabs"]
+
+    @tabs.setter
+    def tabs(self, new_tabs):
+        rlist = ReactiveList(list(new_tabs), on_change=lambda lst: self._sync("tabs", lst))
+        self._props["tabs"] = rlist
+        self._sync("tabs", rlist)
+
+    @property
+    def selected_tab(self):
+        idx = self._props.get("selected_index", 0)
+        tabs = self._props["tabs"]
+        if isinstance(idx, int) and 0 <= idx < len(tabs):
+            return tabs[idx]
+        return None
+
+    @selected_tab.setter
+    def selected_tab(self, title):
+        tabs = self._props["tabs"]
+        if title in tabs:
+            self.selected_index = tabs.index(title)
+
+    def __setattr__(self, key, value):
+        if key in ("tabs", "selected_tab"):
+            getattr(type(self), key).fset(self, value)
+            return
+        super().__setattr__(key, value)
 
 
 class TimerControlProxy(ControlProxy):
@@ -341,18 +391,46 @@ class TimerControlProxy(ControlProxy):
 
 
 class SoundControlProxy(ControlProxy):
+    """Audio file player (MP3/WAV/OGG from Resources, PC upload, virtual disk, or URL)."""
+
+    def play(self, source=None):
+        if _bridge is None:
+            return
+        target = self._props.get("src", "") if source is None else str(source)
+        if not target:
+            return
+        _bridge.callControlMethod(
+            self._form_id, self._id, "play",
+            json.dumps([target, self._props.get("volume", 0.7), bool(self._props.get("loop", False))]),
+        )
+
+    def stop(self):
+        if _bridge is not None:
+            _bridge.callControlMethod(self._form_id, self._id, "stop", "[]")
+
+
+class MusicControlProxy(ControlProxy):
+    """Synthesizer for musical notes, melodies, beeps, and retro game SFX."""
+
     def play_beep(self, freq=440, duration_ms=150):
         if _bridge is not None:
             _bridge.callControlMethod(
                 self._form_id, self._id, "play_beep",
-                json.dumps([freq, duration_ms, self._props.get("volume", 0.5)]),
+                json.dumps([freq, duration_ms, self._props.get("volume", 0.5), self._props.get("waveform", "triangle")]),
             )
 
     def play_note(self, note="C4", duration_ms=200):
         if _bridge is not None:
             _bridge.callControlMethod(
                 self._form_id, self._id, "play_note",
-                json.dumps([str(note), duration_ms, self._props.get("volume", 0.5)]),
+                json.dumps([str(note), duration_ms, self._props.get("volume", 0.5), self._props.get("waveform", "triangle")]),
+            )
+
+    def play_melody(self, notes, tempo=120):
+        if _bridge is not None:
+            _bridge.callControlMethod(
+                self._form_id, self._id, "play_melody",
+                json.dumps([list(notes), tempo, self._props.get("volume", 0.5), self._props.get("waveform", "triangle")]),
             )
 
     def play_effect(self, name="coin"):
@@ -360,20 +438,6 @@ class SoundControlProxy(ControlProxy):
             _bridge.callControlMethod(
                 self._form_id, self._id, "play_effect",
                 json.dumps([str(name), self._props.get("volume", 0.5)]),
-            )
-
-    def play_audio(self, source):
-        if _bridge is not None:
-            _bridge.callControlMethod(
-                self._form_id, self._id, "play_audio",
-                json.dumps([str(source), self._props.get("volume", 0.5)]),
-            )
-
-    def stop_audio(self):
-        if _bridge is not None:
-            _bridge.callControlMethod(
-                self._form_id, self._id, "stop_audio",
-                "[]",
             )
 
 
@@ -482,10 +546,14 @@ def _create_control_proxy(form_id, cdef):
         return TableControlProxy(form_id, cdef["id"], cdef["name"], ctype, props)
     if ctype == "Canvas":
         return CanvasControlProxy(form_id, cdef["id"], cdef["name"], ctype, props)
+    if ctype == "TabControl":
+        return TabControlProxy(form_id, cdef["id"], cdef["name"], ctype, props)
     if ctype == "Timer":
         return TimerControlProxy(form_id, cdef["id"], cdef["name"], ctype, props)
     if ctype == "Sound":
         return SoundControlProxy(form_id, cdef["id"], cdef["name"], ctype, props)
+    if ctype == "Music":
+        return MusicControlProxy(form_id, cdef["id"], cdef["name"], ctype, props)
     if ctype == "Storage":
         return StorageControlProxy(form_id, cdef["id"], cdef["name"], ctype, props)
     if ctype == "FilePicker":

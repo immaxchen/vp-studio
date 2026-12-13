@@ -16,50 +16,330 @@
     {
       "id": "form_welcome",
       "name": "welcome_form",
-      "title": "Python Quiz — Welcome",
+      "title": "Python Quiz \u2014 Welcome",
       "width": 480,
       "height": 320,
       "bgColor": "#eff6ff",
       "controls": [
-        { "id": "c_w_title", "type": "Label", "name": "lbl_title", "x": 40, "y": 45, "width": 400, "height": 44, "zIndex": 1, "props": { "text": "Python Quick Quiz!", "font_size": 26, "text_color": "#1d4ed8", "bg_color": "transparent", "align": "center", "bold": true, "italic": false, "visible": true } },
-        { "id": "c_w_sub", "type": "Label", "name": "lbl_prompt", "x": 70, "y": 115, "width": 340, "height": 26, "zIndex": 2, "props": { "text": "Enter your name to begin:", "font_size": 14, "text_color": "#334155", "bg_color": "transparent", "align": "center", "bold": false, "italic": false, "visible": true } },
-        { "id": "c_w_name", "type": "TextBox", "name": "txt_player", "x": 110, "y": 150, "width": 260, "height": 36, "zIndex": 3, "props": { "value": "", "placeholder": "Your name...", "password": false, "readonly": false, "font_size": 14, "enabled": true, "visible": true } },
-        { "id": "c_w_start", "type": "Button", "name": "btn_start", "x": 165, "y": 215, "width": 150, "height": 40, "zIndex": 4, "props": { "text": "Start Quiz →", "bg_color": "#2563eb", "text_color": "#ffffff", "font_size": 14, "enabled": true, "visible": true } }
+        {
+          "id": "c_w_title",
+          "type": "Label",
+          "name": "lbl_title",
+          "x": 40,
+          "y": 45,
+          "width": 400,
+          "height": 44,
+          "zIndex": 1,
+          "props": {
+            "text": "Python Quick Quiz!",
+            "font_size": 26,
+            "text_color": "#1d4ed8",
+            "bg_color": "transparent",
+            "align": "center",
+            "bold": true,
+            "italic": false,
+            "visible": true
+          }
+        },
+        {
+          "id": "c_w_sub",
+          "type": "Label",
+          "name": "lbl_prompt",
+          "x": 70,
+          "y": 115,
+          "width": 340,
+          "height": 26,
+          "zIndex": 2,
+          "props": {
+            "text": "Enter your name to begin:",
+            "font_size": 14,
+            "text_color": "#334155",
+            "bg_color": "transparent",
+            "align": "center",
+            "bold": false,
+            "italic": false,
+            "visible": true
+          }
+        },
+        {
+          "id": "c_w_name",
+          "type": "TextBox",
+          "name": "txt_player",
+          "x": 110,
+          "y": 150,
+          "width": 260,
+          "height": 36,
+          "zIndex": 3,
+          "props": {
+            "value": "",
+            "placeholder": "Your name...",
+            "password": false,
+            "readonly": false,
+            "font_size": 14,
+            "enabled": true,
+            "visible": true
+          }
+        },
+        {
+          "id": "c_w_start",
+          "type": "Button",
+          "name": "btn_start",
+          "x": 165,
+          "y": 215,
+          "width": 150,
+          "height": 40,
+          "zIndex": 4,
+          "props": {
+            "text": "Start Quiz \u2192",
+            "bg_color": "#2563eb",
+            "text_color": "#ffffff",
+            "font_size": 14,
+            "enabled": true,
+            "visible": true
+          }
+        }
       ],
       "code": "# Welcome Screen (Multi-Form Example)\nfrom vp import form, app\n\n\n@form.btn_start.on_click\n@form.txt_player.on_enter\ndef start_quiz():\n    player = form.txt_player.value.strip() or \"Coder\"\n    app.state[\"player\"] = player\n    app.state[\"score\"] = 0\n    app.state[\"index\"] = 0\n    app.show(\"quiz_form\")\n"
     },
     {
       "id": "form_quiz",
       "name": "quiz_form",
-      "title": "Python Quiz — Question",
+      "title": "Python Quiz \u2014 Question",
       "width": 480,
       "height": 340,
       "bgColor": "#ffffff",
       "controls": [
-        { "id": "c_q_prog", "type": "ProgressBar", "name": "prg_quiz", "x": 30, "y": 20, "width": 420, "height": 22, "zIndex": 1, "props": { "value": 1, "max": 3, "color": "#2563eb", "show_text": true, "visible": true } },
-        { "id": "c_q_lbl", "type": "Label", "name": "lbl_question", "x": 30, "y": 60, "width": 420, "height": 54, "zIndex": 2, "props": { "text": "Question appears here...", "font_size": 16, "text_color": "#0f172a", "bg_color": "transparent", "align": "left", "bold": true, "italic": false, "visible": true } },
-        { "id": "c_q_rad0", "type": "RadioButton", "name": "rad_opt_a", "x": 40, "y": 130, "width": 360, "height": 30, "zIndex": 3, "props": { "text": "Choice A", "group": "ans", "checked": false, "font_size": 14, "text_color": "#1e293b", "enabled": true, "visible": true } },
-        { "id": "c_q_rad1", "type": "RadioButton", "name": "rad_opt_b", "x": 40, "y": 168, "width": 360, "height": 30, "zIndex": 4, "props": { "text": "Choice B", "group": "ans", "checked": false, "font_size": 14, "text_color": "#1e293b", "enabled": true, "visible": true } },
-        { "id": "c_q_rad2", "type": "RadioButton", "name": "rad_opt_c", "x": 40, "y": 206, "width": 360, "height": 30, "zIndex": 5, "props": { "text": "Choice C", "group": "ans", "checked": false, "font_size": 14, "text_color": "#1e293b", "enabled": true, "visible": true } },
-        { "id": "c_q_next", "type": "Button", "name": "btn_submit", "x": 310, "y": 270, "width": 140, "height": 38, "zIndex": 6, "props": { "text": "Submit Answer", "bg_color": "#10b981", "text_color": "#ffffff", "font_size": 13, "enabled": true, "visible": true } },
-        { "id": "c_q_snd", "type": "Sound", "name": "snd_fx", "x": 0, "y": 0, "width": 0, "height": 0, "zIndex": 7, "props": { "volume": 0.5 } }
+        {
+          "id": "c_q_prog",
+          "type": "ProgressBar",
+          "name": "prg_quiz",
+          "x": 30,
+          "y": 18,
+          "width": 420,
+          "height": 22,
+          "zIndex": 1,
+          "props": {
+            "value": 1,
+            "max": 3,
+            "color": "#2563eb",
+            "show_text": true,
+            "visible": true
+          }
+        },
+        {
+          "id": "c_q_lbl",
+          "type": "Label",
+          "name": "lbl_question",
+          "x": 30,
+          "y": 50,
+          "width": 420,
+          "height": 48,
+          "zIndex": 2,
+          "props": {
+            "text": "Question appears here...",
+            "font_size": 15,
+            "text_color": "#0f172a",
+            "bg_color": "transparent",
+            "align": "left",
+            "bold": true,
+            "italic": false,
+            "visible": true
+          }
+        },
+        {
+          "id": "c_q_grp",
+          "type": "GroupBox",
+          "name": "grp_choices",
+          "x": 30,
+          "y": 106,
+          "width": 420,
+          "height": 146,
+          "zIndex": 3,
+          "props": {
+            "title": "Pick One Answer",
+            "bg_color": "#f8fafc",
+            "border_color": "#cbd5e1",
+            "enabled": true,
+            "visible": true
+          }
+        },
+        {
+          "id": "c_q_rad0",
+          "type": "RadioButton",
+          "name": "rad_opt_a",
+          "parentId": "c_q_grp",
+          "x": 18,
+          "y": 24,
+          "width": 380,
+          "height": 30,
+          "zIndex": 4,
+          "props": {
+            "text": "Choice A",
+            "group": "default",
+            "checked": false,
+            "font_size": 14,
+            "text_color": "#1e293b",
+            "enabled": true,
+            "visible": true
+          }
+        },
+        {
+          "id": "c_q_rad1",
+          "type": "RadioButton",
+          "name": "rad_opt_b",
+          "parentId": "c_q_grp",
+          "x": 18,
+          "y": 62,
+          "width": 380,
+          "height": 30,
+          "zIndex": 5,
+          "props": {
+            "text": "Choice B",
+            "group": "default",
+            "checked": false,
+            "font_size": 14,
+            "text_color": "#1e293b",
+            "enabled": true,
+            "visible": true
+          }
+        },
+        {
+          "id": "c_q_rad2",
+          "type": "RadioButton",
+          "name": "rad_opt_c",
+          "parentId": "c_q_grp",
+          "x": 18,
+          "y": 100,
+          "width": 380,
+          "height": 30,
+          "zIndex": 6,
+          "props": {
+            "text": "Choice C",
+            "group": "default",
+            "checked": false,
+            "font_size": 14,
+            "text_color": "#1e293b",
+            "enabled": true,
+            "visible": true
+          }
+        },
+        {
+          "id": "c_q_next",
+          "type": "Button",
+          "name": "btn_submit",
+          "x": 310,
+          "y": 274,
+          "width": 140,
+          "height": 38,
+          "zIndex": 7,
+          "props": {
+            "text": "Submit Answer",
+            "bg_color": "#10b981",
+            "text_color": "#ffffff",
+            "font_size": 13,
+            "enabled": true,
+            "visible": true
+          }
+        },
+        {
+          "id": "c_q_mus",
+          "type": "Music",
+          "name": "mus_fx",
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0,
+          "zIndex": 8,
+          "props": {
+            "volume": 0.5,
+            "waveform": "triangle"
+          }
+        }
       ],
-      "code": "# Quiz Question Form\nfrom vp import form, app, alert\nfrom quiz_data import QUESTIONS\n\nRADIOS = [form.rad_opt_a, form.rad_opt_b, form.rad_opt_c]\n\n\ndef show_question():\n    idx = app.state.get(\"index\", 0)\n    q = QUESTIONS[idx]\n    form.prg_quiz.max = len(QUESTIONS)\n    form.prg_quiz.value = idx + 1\n    form.lbl_question.text = f\"Q{idx + 1}: {q['prompt']}\"\n    for radio, choice_text in zip(RADIOS, q[\"choices\"]):\n        radio.text = choice_text\n        radio.checked = False\n\n\n@form.on_load\ndef on_enter_quiz():\n    show_question()\n\n\n@form.btn_submit.on_click\ndef check_answer():\n    selected = next((i for i, r in enumerate(RADIOS) if r.checked), -1)\n    if selected == -1:\n        alert(\"Please pick an answer first!\")\n        return\n\n    idx = app.state[\"index\"]\n    if selected == QUESTIONS[idx][\"answer\"]:\n        app.state[\"score\"] += 1\n        form.snd_fx.play_effect(\"coin\")\n    else:\n        form.snd_fx.play_effect(\"lose\")\n\n    if idx + 1 < len(QUESTIONS):\n        app.state[\"index\"] = idx + 1\n        show_question()\n    else:\n        app.show(\"result_form\")\n"
+      "code": "# Quiz Question Form\nfrom vp import form, app, alert\nfrom quiz_data import QUESTIONS\n\nRADIOS = [form.rad_opt_a, form.rad_opt_b, form.rad_opt_c]\n\n\ndef show_question():\n    idx = app.state.get(\"index\", 0)\n    q = QUESTIONS[idx]\n    form.prg_quiz.max = len(QUESTIONS)\n    form.prg_quiz.value = idx + 1\n    form.lbl_question.text = f\"Q{idx + 1}: {q['prompt']}\"\n    for radio, choice_text in zip(RADIOS, q[\"choices\"]):\n        radio.text = choice_text\n        radio.checked = False\n\n\n@form.on_load\ndef on_enter_quiz():\n    show_question()\n\n\n@form.btn_submit.on_click\ndef check_answer():\n    selected = next((i for i, r in enumerate(RADIOS) if r.checked), -1)\n    if selected == -1:\n        alert(\"Please pick an answer first!\")\n        return\n\n    idx = app.state[\"index\"]\n    if selected == QUESTIONS[idx][\"answer\"]:\n        app.state[\"score\"] += 1\n        form.mus_fx.play_effect(\"coin\")\n    else:\n        form.mus_fx.play_effect(\"lose\")\n\n    if idx + 1 < len(QUESTIONS):\n        app.state[\"index\"] = idx + 1\n        show_question()\n    else:\n        app.show(\"result_form\")\n"
     },
     {
       "id": "form_result",
       "name": "result_form",
-      "title": "Python Quiz — Results",
+      "title": "Python Quiz \u2014 Results",
       "width": 480,
       "height": 300,
       "bgColor": "#f0fdf4",
       "controls": [
-        { "id": "c_r_title", "type": "Label", "name": "lbl_summary", "x": 30, "y": 60, "width": 420, "height": 46, "zIndex": 1, "props": { "text": "Great job!", "font_size": 24, "text_color": "#15803d", "bg_color": "transparent", "align": "center", "bold": true, "italic": false, "visible": true } },
-        { "id": "c_r_score", "type": "Label", "name": "lbl_score", "x": 30, "y": 120, "width": 420, "height": 40, "zIndex": 2, "props": { "text": "Score: 0 / 3", "font_size": 20, "text_color": "#0f172a", "bg_color": "transparent", "align": "center", "bold": false, "italic": false, "visible": true } },
-        { "id": "c_r_again", "type": "Button", "name": "btn_play_again", "x": 165, "y": 195, "width": 150, "height": 40, "zIndex": 3, "props": { "text": "Play Again", "bg_color": "#2563eb", "text_color": "#ffffff", "font_size": 14, "enabled": true, "visible": true } },
-        { "id": "c_r_snd", "type": "Sound", "name": "snd_win", "x": 0, "y": 0, "width": 0, "height": 0, "zIndex": 4, "props": { "volume": 0.5 } }
+        {
+          "id": "c_r_title",
+          "type": "Label",
+          "name": "lbl_summary",
+          "x": 30,
+          "y": 60,
+          "width": 420,
+          "height": 46,
+          "zIndex": 1,
+          "props": {
+            "text": "Great job!",
+            "font_size": 24,
+            "text_color": "#15803d",
+            "bg_color": "transparent",
+            "align": "center",
+            "bold": true,
+            "italic": false,
+            "visible": true
+          }
+        },
+        {
+          "id": "c_r_score",
+          "type": "Label",
+          "name": "lbl_score",
+          "x": 30,
+          "y": 120,
+          "width": 420,
+          "height": 40,
+          "zIndex": 2,
+          "props": {
+            "text": "Score: 0 / 3",
+            "font_size": 20,
+            "text_color": "#0f172a",
+            "bg_color": "transparent",
+            "align": "center",
+            "bold": false,
+            "italic": false,
+            "visible": true
+          }
+        },
+        {
+          "id": "c_r_again",
+          "type": "Button",
+          "name": "btn_play_again",
+          "x": 165,
+          "y": 195,
+          "width": 150,
+          "height": 40,
+          "zIndex": 3,
+          "props": {
+            "text": "Play Again",
+            "bg_color": "#2563eb",
+            "text_color": "#ffffff",
+            "font_size": 14,
+            "enabled": true,
+            "visible": true
+          }
+        },
+        {
+          "id": "c_r_snd",
+          "type": "Music",
+          "name": "mus_win",
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0,
+          "zIndex": 4,
+          "props": {
+            "volume": 0.5,
+            "waveform": "triangle"
+          }
+        }
       ],
-      "code": "# Result Screen\nfrom vp import form, app\nfrom quiz_data import QUESTIONS\n\n\n@form.on_load\ndef show_results():\n    player = app.state.get(\"player\", \"Coder\")\n    score = app.state.get(\"score\", 0)\n    total = len(QUESTIONS)\n    form.lbl_summary.text = f\"Awesome work, {player}!\"\n    form.lbl_score.text = f\"Final Score: {score} / {total}\"\n    form.snd_win.play_effect(\"win\")\n\n\n@form.btn_play_again.on_click\ndef restart():\n    app.show(\"welcome_form\")\n"
+      "code": "# Result Screen\nfrom vp import form, app\nfrom quiz_data import QUESTIONS\n\n\n@form.on_load\ndef show_results():\n    player = app.state.get(\"player\", \"Coder\")\n    score = app.state.get(\"score\", 0)\n    total = len(QUESTIONS)\n    form.lbl_summary.text = f\"Awesome work, {player}!\"\n    form.lbl_score.text = f\"Final Score: {score} / {total}\"\n    form.mus_win.play_effect(\"win\")\n\n\n@form.btn_play_again.on_click\ndef restart():\n    app.show(\"welcome_form\")\n"
     }
   ]
 }

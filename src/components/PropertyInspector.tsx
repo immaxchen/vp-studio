@@ -249,6 +249,73 @@ export const PropertyInspector: React.FC = () => {
         );
       }
 
+      case 'audio': {
+        const audioResources = projectResources.filter(
+          (r) => r.mimeType.startsWith('audio/') || /\.(mp3|wav|ogg|m4a)$/i.test(r.name)
+        );
+        return (
+          <div className="space-y-1.5">
+            <input
+              type="text"
+              value={typeof value === 'string' && value.startsWith('data:') ? '[Embedded Audio]' : value ?? ''}
+              onChange={(e) => onChange(e.target.value)}
+              placeholder="URL, /vp_resources/..., or upload"
+              className="w-full px-1.5 py-0.5 text-xs font-mono rounded border outline-none"
+              style={{
+                backgroundColor: 'var(--ide-surface)',
+                borderColor: 'var(--ide-border)',
+                color: 'var(--ide-text)',
+              }}
+            />
+            {audioResources.length > 0 && (
+              <select
+                value={
+                  typeof value === 'string' && value.startsWith('/vp_resources/')
+                    ? value
+                    : ''
+                }
+                onChange={(e) => {
+                  if (e.target.value) onChange(e.target.value);
+                }}
+                className="w-full px-1.5 py-0.5 text-[11px] font-mono rounded border outline-none"
+                style={{
+                  backgroundColor: 'var(--ide-surface)',
+                  borderColor: 'var(--ide-border)',
+                  color: 'var(--ide-text)',
+                }}
+              >
+                <option value="">Pick from Resources...</option>
+                {audioResources.map((r) => (
+                  <option key={r.id} value={`/vp_resources/${r.name}`}>
+                    {r.name}
+                  </option>
+                ))}
+              </select>
+            )}
+            <label className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] rounded border cursor-pointer hover:bg-blue-500/10"
+              style={{ borderColor: 'var(--ide-border)' }}
+            >
+              <Upload className="w-3 h-3" />
+              <span>Upload from PC</span>
+              <input
+                type="file"
+                accept="audio/*"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  const reader = new FileReader();
+                  reader.onload = () => {
+                    if (typeof reader.result === 'string') onChange(reader.result);
+                  };
+                  reader.readAsDataURL(file);
+                }}
+              />
+            </label>
+          </div>
+        );
+      }
+
       case 'json':
         return (
           <JsonPropEditor value={value} onChange={onChange} />

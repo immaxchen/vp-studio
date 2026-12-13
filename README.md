@@ -11,14 +11,14 @@ A 100% browser-based visual Python IDE inspired by **Visual Studio** and **[WebV
 
 ## Major Features
 
-- **Visual Form Designer**: Drag-and-drop **23 controls** across Common, Input (including `FilePicker`), Visual/Layout, Data (`Table`, live SVG `Chart`, 2D `Canvas`), and System (`Timer`, Web Audio `Sound`, `Storage`) categories, complete with dot grid, snap-to-grid, smart alignment guides, 8-handle resize, multi-select, and zoom/fit controls.
+- **Visual Form Designer & True Containers**: Drag-and-drop **25 controls** across Common, Input (including `FilePicker`), Visual/Containers (true parent-child **`GroupBox`** with auto-grouped `RadioButton`s, **`Panel`** with `auto_scroll`, multi-page **`TabControl`**, 2D **`Canvas`** with pixel & PNG export), Data (`Table`, live SVG `Chart`), and System (`Timer`, Scratch-style **`Sound`** audio player + **`Music`** synth/melody player, `Storage`). Includes dot grid, snap-to-grid, alignment guides, 8-handle resize, drag-in/out reparenting, and collapsible container trees.
 - **Idiomatic Python 3.12 (`vp` SDK) + Package Manager + Project Resources**: Runs full CPython via CDN **Pyodide** with a **Package Manager** (330+ Pyodide libraries like `pandas`, `numpy`, `matplotlib`, `pillow`, `scipy`) and **Embedded Project Resources** (`resources.path()`, `resources.text()`, `resources.bytes()`). Uses clean `snake_case` properties, `@form.btn_add.on_click` decorators, reactive Python lists, `upload_file()` / `download_file()` + virtual disk I/O, unified media resolution for `Image`/`Sound`/`Canvas`, `async def` + `await sleep(...)`, multi-form navigation, and shared `.py` modules.
 - **Beginner-Friendly Coding Habits**:
   - **Prompt-to-Name & Smart Rename**: Prompts for meaningful `snake_case` names on placement and automatically refactors `form.<name>` references in code on rename.
   - **Format Document & Live IntelliSense**: Built-in PEP 8 Python formatter (`Shift+Alt+F`), Auto-Import, local variable/function & f-string `{...}` autocomplete, plus live `inspect`-backed completions for stdlib & installed packages (e.g. `import pandas as pd` → `pd.read_csv`).
 - **Interactive Python Debugger**: Set red breakpoints directly in Monaco's gutter, pause execution, step line-by-line (`Continue`, `Step Over`, `Step Into`, `Step Out`), and inspect live **Local Variables** & **Call Stack** — working 100% statically on GitHub Pages.
 - **Start Window, Multi-Slot Storage & Single-HTML Export**:
-  - Word/PowerPoint-style **Start Window** with named browser save slots (`localStorage`), duplicate-name & unsaved-changes protection, and **9 `.vpproj` starter templates** covering **100% of all 23 controls** (including **Virtual Pet & Diary** with embedded SVG resources, **Mini Paint Studio** with PNG export, and **CSV Data Explorer** using `pandas` + `FilePicker`).
+  - Word/PowerPoint-style **Start Window** with named browser save slots (`localStorage`), duplicate-name & unsaved-changes protection, and **9 balanced `.vpproj` starter templates** covering **100% of all 25 controls** (including **Daily Habit Journal** with `TabControl` + scrollable `Panel`, **Mochi Pet Care** with embedded SVG+WAV resources + `Sound` + `Music`, **Mini Paint Studio** with PNG export, and **CSV Data Studio** using `pandas` + `FilePicker`).
   - Portable `.vpproj` download/upload bundling UI, base64 images, forms, modules & package dependencies.
   - **Export Standalone `.html`** — double-click the exported file to run in any browser (complete with auto-loading project packages and a toggleable `>_ Console` drawer).
 
@@ -90,7 +90,7 @@ flowchart TB
 src/
 ├── types/project.ts            # Versioned VPProject, FormDef, ControlDef, ModuleDef schemas
 ├── controls/
-│   ├── registry.ts             # Single metadata source for all 23 controls (props, events, methods)
+│   ├── registry.ts             # Single metadata source for all 25 controls (props, events, methods)
 │   └── renderPreview.tsx       # Design-time visual rendering inside FormDesigner
 ├── runtime/
 │   ├── vpSdk.py                # Python `vp` module (FormProxy, AppProxy, Controls, upload/download_file)

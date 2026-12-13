@@ -19,7 +19,9 @@ import {
   FileText,
   File as FileIcon,
 } from 'lucide-react';
+import { CONTROL_REGISTRY } from '../controls/registry';
 import { useProjectStore } from '../store/useProjectStore';
+import { ControlDef, FormDef } from '../types/project';
 import { validateModuleName, validatePythonIdentifier } from '../utils/codeGen';
 import { formatByteSize } from './ResourceManagerModal';
 
@@ -44,6 +46,7 @@ export const ProjectExplorer: React.FC = () => {
   const setShowResourceModal = useProjectStore((s) => s.setShowResourceModal);
   const renameResource = useProjectStore((s) => s.renameResource);
   const deleteResource = useProjectStore((s) => s.deleteResource);
+  const updateControlProp = useProjectStore((s) => s.updateControlProp);
 
   const [collapsedSections, setCollapsedSections] = useState<Record<SectionKey, boolean>>({
     forms: false,
@@ -52,6 +55,7 @@ export const ProjectExplorer: React.FC = () => {
     resources: false,
   });
   const [expandedForms, setExpandedForms] = useState<Record<string, boolean>>({});
+  const [expandedContainers, setExpandedContainers] = useState<Record<string, boolean>>({});
   const [addingKind, setAddingKind] = useState<'form' | 'module' | null>(null);
   const [newName, setNewName] = useState('');
   const [addError, setAddError] = useState<string | null>(null);
@@ -148,6 +152,74 @@ export const ProjectExplorer: React.FC = () => {
   const packages = project.packages ?? [];
   const resources = project.resources ?? [];
   const totalResBytes = resources.reduce((acc, r) => acc + (r.size || 0), 0);
+
+  const renderControlNodes = (form: FormDef, isFormActive: boolean, parentId: string | null, depth: number): React.ReactNode => {
+    const children = form.controls.filter((c) => (c.parentId ?? null) === parentId);
+    if (children.length === 0) return null;
+    const parentCtrl = parentId ? form.controls.find((c) => c.id === parentId) : null;
+
+    return (
+      <div className={depth === 0 ? 'pl-5 mt-0.5 space-y-0.5' : 'pl-3.5 mt-0.5 space-y-0.5'}>
+        {children.map((ctrl: ControlDef) => {
+          const ctrlSelected = isFormActive && selectedControlIds.includes(ctrl.id);
+          const isContainer = Boolean(CONTROL_REGISTRY[ctrl.type]?.isContainer);
+          const childControls = isContainer ? form.controls.filter((c) => c.parentId === ctrl.id) : [];
+          const hasChildren = childControls.length > 0;
+          const isContainerOpen = expandedContainers[ctrl.id] ?? true;
+
+          // Tab label hint when nested inside a TabControl
+          const tabHint =
+            parentCtrl?.type === 'TabControl' && Array.isArray(parentCtrl.props.tabs)
+              ? parentCtrl.props.tabs[ctrl.tabIndex ?? 0]
+              : null;
+
+          return (
+            <div key={ctrl.id}>
+              <div
+                onClick={() => {
+                  if (!isFormActive) setActiveDocument({ kind: 'form', id: form.id });
+                  setSelectedControlIds([ctrl.id]);
+                  // If clicking a control inside an inactive TabControl page, activate that tab!
+                  if (parentCtrl?.type === 'TabControl' && ctrl.tabIndex !== undefined) {
+                    updateControlProp(parentCtrl.id, 'selected_index', ctrl.tabIndex, false);
+                  }
+                }}
+                className={`w-full flex items-center justify-between px-1.5 py-0.5 rounded text-left text-[11px] cursor-pointer ${
+                  ctrlSelected
+                    ? 'bg-blue-500/20 text-blue-700 dark:text-blue-300 font-medium'
+                    : 'hover:bg-black/5 dark:hover:bg-white/5'
+                }`}
+              >
+                <span className="flex items-center gap-1 truncate font-mono min-w-0">
+                  {hasChildren ? (
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setExpandedContainers((prev) => ({ ...prev, [ctrl.id]: !isContainerOpen }));
+                      }}
+                      className="p-0.5 -ml-0.5 opacity-70 hover:opacity-100"
+                    >
+                      {isContainerOpen ? <ChevronDown className="w-2.5 h-2.5" /> : <ChevronRight className="w-2.5 h-2.5" />}
+                    </button>
+                  ) : (
+                    <Component className="w-3 h-3 opacity-60 flex-shrink-0" />
+                  )}
+                  <span className="truncate">{ctrl.name}</span>
+                  {tabHint && (
+                    <span className="text-[9px] px-1 rounded bg-slate-200/70 dark:bg-slate-700 text-slate-600 dark:text-slate-300 font-sans flex-shrink-0">
+                      {tabHint}
+                    </span>
+                  )}
+                </span>
+                <span className="text-[10px] opacity-55 ml-1 flex-shrink-0">{ctrl.type}</span>
+              </div>
+              {hasChildren && isContainerOpen && renderControlNodes(form, isFormActive, ctrl.id, depth + 1)}
+            </div>
+          );
+        })}
+      </div>
+    );
+  };
 
   return (
     <div className="flex flex-col h-[42%] min-h-[175px] border-b overflow-hidden" style={{ borderColor: 'var(--ide-border)' }}>
@@ -332,33 +404,7 @@ export const ProjectExplorer: React.FC = () => {
                       </div>
                     </div>
 
-                    {isExpanded && form.controls.length > 0 && (
-                      <div className="pl-5 mt-0.5 space-y-0.5">
-                        {form.controls.map((ctrl) => {
-                          const ctrlSelected = isActive && selectedControlIds.includes(ctrl.id);
-                          return (
-                            <button
-                              key={ctrl.id}
-                              onClick={() => {
-                                if (!isActive) setActiveDocument({ kind: 'form', id: form.id });
-                                setSelectedControlIds([ctrl.id]);
-                              }}
-                              className={`w-full flex items-center justify-between px-1.5 py-0.5 rounded text-left text-[11px] ${
-                                ctrlSelected
-                                  ? 'bg-blue-500/20 text-blue-700 dark:text-blue-300 font-medium'
-                                  : 'hover:bg-black/5 dark:hover:bg-white/5'
-                              }`}
-                            >
-                              <span className="flex items-center gap-1 truncate font-mono">
-                                <Component className="w-3 h-3 opacity-60 flex-shrink-0" />
-                                <span className="truncate">{ctrl.name}</span>
-                              </span>
-                              <span className="text-[10px] opacity-55 ml-1">{ctrl.type}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
+                    {isExpanded && form.controls.length > 0 && renderControlNodes(form, isActive, null, 0)}
                   </div>
                 );
               })}
