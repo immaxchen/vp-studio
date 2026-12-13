@@ -101,10 +101,43 @@ export function buildStandaloneHtml(project: VPProject, options: ExportHtmlOptio
       line-height: 1.45;
     }
     .vp-log-err { color: #fca5a5; }
-    .vp-badge {
+    .vp-footer-bar {
       position: fixed;
       right: 12px;
       bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      z-index: 9998;
+    }
+    #vp-console-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid #cbd5e1;
+      background: rgba(255, 255, 255, 0.92);
+      color: #334155;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12);
+      transition: background 0.15s ease;
+    }
+    #vp-console-toggle:hover {
+      background: #ffffff;
+      border-color: #94a3b8;
+    }
+    #vp-console-err-dot {
+      display: none;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #ef4444;
+    }
+    .vp-badge {
       font-size: 11px;
       color: #64748b;
       opacity: 0.75;
@@ -122,11 +155,17 @@ export function buildStandaloneHtml(project: VPProject, options: ExportHtmlOptio
   <div id="vp-console-drawer">
     <div id="vp-console-header">
       <span>Python Output Console</span>
-      <button id="vp-console-close" style="background:none;border:none;color:#cbd5e1;cursor:pointer;font-size:14px;">×</button>
+      <button id="vp-console-close" title="Minimize Console" style="background:none;border:none;color:#cbd5e1;cursor:pointer;font-size:15px;padding:0 4px;">×</button>
     </div>
     <div id="vp-console-body"></div>
   </div>
-  <div class="vp-badge">Built with VP Studio</div>
+  <div class="vp-footer-bar">
+    <span class="vp-badge">Built with VP Studio</span>
+    <button id="vp-console-toggle" title="Show / Hide Python Output Console">
+      <span>&gt;_ Console</span>
+      <span id="vp-console-err-dot"></span>
+    </button>
+  </div>
 
   <script src="${PYODIDE_SCRIPT_URL}"></script>
   <script>
@@ -144,22 +183,34 @@ export function buildStandaloneHtml(project: VPProject, options: ExportHtmlOptio
     const consoleDrawer = document.getElementById('vp-console-drawer');
     const consoleBody = document.getElementById('vp-console-body');
     const consoleClose = document.getElementById('vp-console-close');
+    const consoleToggle = document.getElementById('vp-console-toggle');
+    const consoleErrDot = document.getElementById('vp-console-err-dot');
 
-    if (CONSOLE_MODE === 'always') {
-      consoleDrawer.style.display = 'flex';
+    let consoleOpen = CONSOLE_MODE === 'always';
+    function setConsoleOpen(open) {
+      consoleOpen = open;
+      consoleDrawer.style.display = open ? 'flex' : 'none';
+      if (open) consoleErrDot.style.display = 'none';
     }
-    consoleClose.onclick = () => { consoleDrawer.style.display = 'none'; };
+    setConsoleOpen(consoleOpen);
+
+    consoleClose.onclick = () => setConsoleOpen(false);
+    consoleToggle.onclick = () => setConsoleOpen(!consoleOpen);
 
     function appendLog(text, isError) {
-      if (CONSOLE_MODE === 'hidden') return;
-      if (CONSOLE_MODE === 'auto' && isError) {
-        consoleDrawer.style.display = 'flex';
-      }
       const line = document.createElement('div');
       if (isError) line.className = 'vp-log-err';
       line.textContent = text;
       consoleBody.appendChild(line);
       consoleBody.scrollTop = consoleBody.scrollHeight;
+
+      if (isError) {
+        if (CONSOLE_MODE === 'auto') {
+          setConsoleOpen(true);
+        } else if (!consoleOpen) {
+          consoleErrDot.style.display = 'inline-block';
+        }
+      }
     }
 
     async function boot() {
@@ -168,6 +219,11 @@ export function buildStandaloneHtml(project: VPProject, options: ExportHtmlOptio
           throw new Error('Could not load Pyodide from CDN. Please check your internet connection.');
         }
         const pyodide = await window.loadPyodide({ indexURL: ${JSON.stringify(PYODIDE_INDEX_URL)} });
+        const pkgs = Array.isArray(VP_PROJECT.packages) ? VP_PROJECT.packages : [];
+        if (pkgs.length > 0) {
+          loaderText.textContent = 'Installing Python packages (' + pkgs.join(', ') + ')...';
+          await pyodide.loadPackage(pkgs);
+        }
         loaderEl.style.display = 'none';
         mountEl.style.display = 'block';
         await mountVpApp({

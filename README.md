@@ -11,17 +11,16 @@ A 100% browser-based visual Python IDE inspired by **Visual Studio** and **[WebV
 
 ## Major Features
 
-- **Visual Form Designer**: Drag-and-drop **22 controls** across Common, Input, Visual/Layout, Data (`Table`, live SVG `Chart`, 2D `Canvas`), and System (`Timer`, Web Audio `Sound`, `Storage`) categories, complete with dot grid, snap-to-grid, smart alignment guides, 8-handle resize, multi-select, and zoom/fit controls.
-- **Idiomatic Python 3.12 (`vp` SDK)**: Runs full CPython via CDN **Pyodide**. Uses clean `snake_case` properties, `@form.btn_add.on_click` decorators, reactive Python lists (`form.lst_tasks.items.append(...)`), `async def` + `await sleep(...)`, multi-form navigation (`app.show("quiz_form")`), and shared `.py` modules.
+- **Visual Form Designer**: Drag-and-drop **23 controls** across Common, Input (including `FilePicker`), Visual/Layout, Data (`Table`, live SVG `Chart`, 2D `Canvas`), and System (`Timer`, Web Audio `Sound`, `Storage`) categories, complete with dot grid, snap-to-grid, smart alignment guides, 8-handle resize, multi-select, and zoom/fit controls.
+- **Idiomatic Python 3.12 (`vp` SDK) + Package Manager**: Runs full CPython via CDN **Pyodide** with an interactive **Package Manager** (250+ Pyodide libraries like `pandas`, `numpy`, `matplotlib`, `pillow`, `scipy`). Uses clean `snake_case` properties, `@form.btn_add.on_click` decorators, reactive Python lists, `upload_file()` / `download_file()` + virtual disk I/O, `async def` + `await sleep(...)`, multi-form navigation, and shared `.py` modules.
 - **Beginner-Friendly Coding Habits**:
-  - **Prompt-to-Name**: Prompts for a meaningful `snake_case` name when placing a control (with live Python identifier validation) instead of `Button1`/`TextBox1`.
-  - **Smart Rename Refactoring**: Renaming a control in Properties automatically updates `form.<name>` references and generated handler names in code (integrated with Undo/Redo).
-  - **Auto-Import & Monaco IntelliSense**: CDN Monaco Editor with live autocomplete for `form.<control>.<prop>`, `@form.<control>.on_<event>`, and `app.*`.
+  - **Prompt-to-Name & Smart Rename**: Prompts for meaningful `snake_case` names on placement and automatically refactors `form.<name>` references in code on rename.
+  - **Format Document & Live IntelliSense**: Built-in PEP 8 Python formatter (`Shift+Alt+F`), Auto-Import, local variable/function & f-string `{...}` autocomplete, plus live `inspect`-backed completions for stdlib & installed packages (e.g. `import pandas as pd` → `pd.read_csv`).
 - **Interactive Python Debugger**: Set red breakpoints directly in Monaco's gutter, pause execution, step line-by-line (`Continue`, `Step Over`, `Step Into`, `Step Out`), and inspect live **Local Variables** & **Call Stack** — working 100% statically on GitHub Pages.
 - **Start Window, Multi-Slot Storage & Single-HTML Export**:
-  - Word/PowerPoint-style **Start Window** with named browser save slots (`localStorage`) and **6 built-in starter templates**.
-  - Portable `.vpproj` download/upload bundling UI, base64 images, forms, and `.py` modules.
-  - **Export Standalone `.html`** — double-click the exported file to run the app directly in any browser.
+  - Word/PowerPoint-style **Start Window** with named browser save slots (`localStorage`), duplicate-name & unsaved-changes protection, and **7 `.vpproj` starter templates** (including a **CSV Data Explorer** using `pandas` + `FilePicker`).
+  - Portable `.vpproj` download/upload bundling UI, base64 images, forms, modules & package dependencies.
+  - **Export Standalone `.html`** — double-click the exported file to run in any browser (complete with auto-loading project packages and a toggleable `>_ Console` drawer).
 
 ---
 
@@ -91,23 +90,27 @@ flowchart TB
 src/
 ├── types/project.ts            # Versioned VPProject, FormDef, ControlDef, ModuleDef schemas
 ├── controls/
-│   ├── registry.ts             # Single metadata source for all 22 controls (props, events, methods)
+│   ├── registry.ts             # Single metadata source for all 23 controls (props, events, methods)
 │   └── renderPreview.tsx       # Design-time visual rendering inside FormDesigner
 ├── runtime/
-│   ├── vpSdk.py                # Python `vp` module (FormProxy, AppProxy, ControlProxy, ReactiveList)
+│   ├── vpSdk.py                # Python `vp` module (FormProxy, AppProxy, Controls, upload/download_file)
 │   ├── vpDebugger.py           # AST async-instrumentation debugger
-│   ├── runtimeEngine.js (+d.ts)# Zero-React DOM/Canvas/SVG/WebAudio runtime & Pyodide bridge
+│   ├── runtimeEngine.js (+d.ts)# Zero-React DOM/Canvas/SVG/WebAudio runtime & Pyodide FS bridge
 │   ├── runtimeStyles.css       # Scoped styles shared by IDE Preview & Exported HTML
 │   ├── pyodideManager.ts       # Singleton CDN Pyodide loader
-│   └── htmlExporter.ts         # Single-file standalone .html builder
+│   ├── packageManager.ts       # Pyodide lock catalog fetcher, pre-loader & live `inspect` introspection
+│   └── htmlExporter.ts         # Single-file standalone .html builder (with toggleable console & packages)
 ├── store/
-│   ├── useProjectStore.ts      # Zustand store (forms, modules, undo/redo, rename refactor, debug state)
+│   ├── useProjectStore.ts      # Zustand store (forms, modules, packages, undo/redo, rename, debug state)
 │   └── storageService.ts       # Multi-slot localStorage CRUD & .vpproj JSON import/export
-├── templates/index.ts          # 6 built-in Pythonic starter templates
+├── templates/
+│   ├── index.ts                # Loads built-in starter templates via Vite `?raw`
+│   └── projects/*.vpproj       # Editable starter templates stored as real .vpproj files
 ├── utils/
 │   ├── codeGen.ts              # Identifier validation, auto-import, event scaffolder, smart rename
-│   └── monacoConfig.ts         # CDN Monaco loader & VP Studio Python IntelliSense provider
-└── components/                 # IDE layout, Designer, Monaco host, Inspector, Console & Modals
+│   ├── pythonFormatter.ts      # Safe PEP 8 Python formatter (Shift+Alt+F & Format button)
+│   └── monacoConfig.ts         # CDN Monaco loader, Formatter & IntelliSense (form.*, locals, f-strings, pkgs)
+└── components/                 # IDE layout, Designer, Monaco host, Inspector, Console, PackageManager & Modals
 ```
 
 ### How to Add a New Control

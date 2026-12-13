@@ -1,0 +1,155 @@
+{
+  "schemaVersion": 1,
+  "id": "tpl_todo",
+  "name": "Simple To-Do List",
+  "startupFormId": "form_todo",
+  "packages": [],
+  "modules": [],
+  "updatedAt": "2026-12-13T00:00:00.000Z",
+  "forms": [
+    {
+      "id": "form_todo",
+      "name": "main_form",
+      "title": "My Tasks",
+      "width": 520,
+      "height": 410,
+      "bgColor": "#f8fafc",
+      "controls": [
+        {
+          "id": "c_lbl_heading",
+          "type": "Label",
+          "name": "lbl_heading",
+          "x": 20,
+          "y": 16,
+          "width": 240,
+          "height": 28,
+          "zIndex": 1,
+          "props": {
+            "text": "Task Name:",
+            "font_size": 14,
+            "text_color": "#1e293b",
+            "bg_color": "transparent",
+            "align": "left",
+            "bold": true,
+            "italic": false,
+            "visible": true
+          }
+        },
+        {
+          "id": "c_txt_task",
+          "type": "TextBox",
+          "name": "txt_task",
+          "x": 20,
+          "y": 48,
+          "width": 360,
+          "height": 34,
+          "zIndex": 2,
+          "props": {
+            "value": "",
+            "placeholder": "Type a task and press Enter or click Add...",
+            "password": false,
+            "readonly": false,
+            "font_size": 13,
+            "enabled": true,
+            "visible": true
+          }
+        },
+        {
+          "id": "c_btn_add",
+          "type": "Button",
+          "name": "btn_add",
+          "x": 392,
+          "y": 48,
+          "width": 108,
+          "height": 34,
+          "zIndex": 3,
+          "props": {
+            "text": "Add Task",
+            "bg_color": "#2563eb",
+            "text_color": "#ffffff",
+            "font_size": 13,
+            "enabled": true,
+            "visible": true
+          }
+        },
+        {
+          "id": "c_lst_tasks",
+          "type": "ListBox",
+          "name": "lst_tasks",
+          "x": 20,
+          "y": 96,
+          "width": 480,
+          "height": 214,
+          "zIndex": 4,
+          "props": {
+            "items": [
+              "Finish Python homework",
+              "Build a game in VP Studio"
+            ],
+            "selected_index": -1,
+            "font_size": 13,
+            "enabled": true,
+            "visible": true
+          }
+        },
+        {
+          "id": "c_btn_remove",
+          "type": "Button",
+          "name": "btn_remove",
+          "x": 20,
+          "y": 324,
+          "width": 130,
+          "height": 34,
+          "zIndex": 5,
+          "props": {
+            "text": "Complete Selected",
+            "bg_color": "#10b981",
+            "text_color": "#ffffff",
+            "font_size": 12,
+            "enabled": true,
+            "visible": true
+          }
+        },
+        {
+          "id": "c_btn_clear",
+          "type": "Button",
+          "name": "btn_clear",
+          "x": 162,
+          "y": 324,
+          "width": 100,
+          "height": 34,
+          "zIndex": 6,
+          "props": {
+            "text": "Clear All",
+            "bg_color": "#ef4444",
+            "text_color": "#ffffff",
+            "font_size": 12,
+            "enabled": true,
+            "visible": true
+          }
+        },
+        {
+          "id": "c_lbl_status",
+          "type": "Label",
+          "name": "lbl_status",
+          "x": 20,
+          "y": 368,
+          "width": 480,
+          "height": 26,
+          "zIndex": 7,
+          "props": {
+            "text": "Ready — 2 tasks remaining",
+            "font_size": 12,
+            "text_color": "#475569",
+            "bg_color": "transparent",
+            "align": "left",
+            "bold": false,
+            "italic": false,
+            "visible": true
+          }
+        }
+      ],
+      "code": "# Simple To-Do List (Pythonic VP Studio)\nfrom vp import form, alert\n\n\ndef update_status():\n    count = len(form.lst_tasks.items)\n    form.lbl_status.text = f\"You have {count} task(s) left.\"\n\n\n@form.on_load\ndef init():\n    update_status()\n    form.txt_task.focus()\n\n\n@form.btn_add.on_click\n@form.txt_task.on_enter\ndef add_task():\n    task = form.txt_task.value.strip()\n    if not task:\n        alert(\"Please enter a task name first.\")\n        return\n\n    form.lst_tasks.items.append(task)\n    form.txt_task.value = \"\"\n    form.txt_task.focus()\n    update_status()\n    print(f\"Added task: {task}\")\n\n\n@form.btn_remove.on_click\ndef complete_selected():\n    idx = form.lst_tasks.selected_index\n    if idx < 0:\n        alert(\"Select a task from the list first.\")\n        return\n    done = form.lst_tasks.items.pop(idx)\n    form.lst_tasks.selected_index = -1\n    update_status()\n    print(f\"Completed: {done}\")\n\n\n@form.btn_clear.on_click\ndef clear_all():\n    form.lst_tasks.items.clear()\n    update_status()\n\n\n@form.lst_tasks.on_select\ndef show_selected():\n    if form.lst_tasks.selected:\n        form.lbl_status.text = f\"Selected: {form.lst_tasks.selected}\"\n"
+    }
+  ]
+}

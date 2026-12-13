@@ -194,6 +194,16 @@ export const ControlDesignPreview: React.FC<{ control: ControlDef }> = ({ contro
         </div>
       );
 
+    case 'FilePicker':
+      return (
+        <div className="w-full h-full bg-white border border-slate-300 rounded-[5px] px-1.5 flex items-center gap-2 text-[12px] pointer-events-none select-none overflow-hidden">
+          <span className="px-2 py-0.5 rounded bg-slate-100 border border-slate-300 text-slate-700 font-medium flex-shrink-0">
+            {props.text || 'Choose File...'}
+          </span>
+          <span className="text-slate-400 truncate text-[11px]">No file chosen</span>
+        </div>
+      );
+
     case 'Image':
       return props.src ? (
         <img

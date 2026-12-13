@@ -52,6 +52,7 @@ export function createBlankProject(name = 'Untitled Project'): VPProject {
       },
     ],
     modules: [],
+    packages: [],
     updatedAt: new Date().toISOString(),
   };
 }
@@ -80,6 +81,7 @@ interface ProjectStoreState {
   // Runtime & Debugger state
   pyodideStatus: 'idle' | 'loading' | 'ready' | 'error';
   pyodideError: string | null;
+  packageLoadStatus: { loading: string[]; loaded: string[]; error: string | null };
   isRunning: boolean;
   isDebugging: boolean;
   debugPause: DebugPauseState | null;
@@ -91,6 +93,7 @@ interface ProjectStoreState {
   showStartModal: boolean;
   showExportModal: boolean;
   showHelpModal: boolean;
+  showPackageModal: boolean;
 
   // Helpers
   getActiveForm: () => FormDef | null;
@@ -127,6 +130,10 @@ interface ProjectStoreState {
   deleteModule: (moduleId: string) => void;
   updateModuleCode: (moduleId: string, code: string) => void;
 
+  // Package dependencies
+  setProjectPackages: (packages: string[]) => void;
+  setPackageLoadStatus: (status: { loading: string[]; loaded: string[]; error: string | null }) => void;
+
   // Control operations
   addControl: (type: ControlType, name: string, x: number, y: number, initialCaption?: string) => void;
   updateControl: (controlId: string, patch: Partial<ControlDef>, recordHistory?: boolean) => void;
@@ -156,6 +163,7 @@ interface ProjectStoreState {
   setShowStartModal: (v: boolean) => void;
   setShowExportModal: (v: boolean) => void;
   setShowHelpModal: (v: boolean) => void;
+  setShowPackageModal: (v: boolean) => void;
 
   // Runtime & Debug
   setPyodideStatus: (status: 'idle' | 'loading' | 'ready' | 'error', error?: string | null) => void;
@@ -193,6 +201,7 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
 
   pyodideStatus: 'idle',
   pyodideError: null,
+  packageLoadStatus: { loading: [], loaded: [], error: null },
   isRunning: false,
   isDebugging: false,
   debugPause: null,
@@ -203,6 +212,7 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
   showStartModal: true,
   showExportModal: false,
   showHelpModal: false,
+  showPackageModal: false,
 
   getActiveForm: () => {
     const { project, activeDocument } = get();
@@ -460,6 +470,20 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
       isDirty: true,
     }));
   },
+
+  setProjectPackages: (packages) => {
+    get().pushHistory();
+    set((s) => ({
+      project: {
+        ...s.project,
+        packages: Array.from(new Set(packages)),
+        updatedAt: new Date().toISOString(),
+      },
+      isDirty: true,
+    }));
+  },
+
+  setPackageLoadStatus: (packageLoadStatus) => set({ packageLoadStatus }),
 
   addControl: (type, name, x, y, initialCaption) => {
     const activeForm = get().getActiveForm();
@@ -762,6 +786,7 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
   setShowStartModal: (v) => set({ showStartModal: v }),
   setShowExportModal: (v) => set({ showExportModal: v }),
   setShowHelpModal: (v) => set({ showHelpModal: v }),
+  setShowPackageModal: (v) => set({ showPackageModal: v }),
 
   setPyodideStatus: (status, error = null) => set({ pyodideStatus: status, pyodideError: error }),
   setRunState: (isRunning, isDebugging = false) =>

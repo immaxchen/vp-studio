@@ -6,11 +6,13 @@ import { FormDesigner } from './components/FormDesigner';
 import { HelpModal } from './components/HelpModal';
 import { MenuBar } from './components/MenuBar';
 import { NameControlModal } from './components/NameControlModal';
+import { PackageManagerModal } from './components/PackageManagerModal';
 import { ProjectExplorer } from './components/ProjectExplorer';
 import { PropertyInspector } from './components/PropertyInspector';
 import { RunPreviewModal } from './components/RunPreviewModal';
 import { StartModal } from './components/StartModal';
 import { Toolbox } from './components/Toolbox';
+import { ensurePackagesLoaded, warmStdlibIntrospection } from './runtime/packageManager';
 import { getPyodide } from './runtime/pyodideManager';
 import { mountVpApp, VpAppInstance } from './runtime/runtimeEngine.js';
 import vpDebuggerRaw from './runtime/vpDebugger.py?raw';
@@ -28,6 +30,8 @@ export const App: React.FC = () => {
   const debugPause = useProjectStore((s) => s.debugPause);
   const pyodideStatus = useProjectStore((s) => s.pyodideStatus);
   const setPyodideStatus = useProjectStore((s) => s.setPyodideStatus);
+  const setPackageLoadStatus = useProjectStore((s) => s.setPackageLoadStatus);
+  const projectPackagesKey = (useProjectStore((s) => s.project.packages) ?? []).join(',');
   const setRunState = useProjectStore((s) => s.setRunState);
   const setDebugPause = useProjectStore((s) => s.setDebugPause);
   const appendConsole = useProjectStore((s) => s.appendConsole);
@@ -45,12 +49,28 @@ export const App: React.FC = () => {
   // Pre-warm Pyodide quietly in the background after initial paint
   useEffect(() => {
     const timer = setTimeout(() => {
-      getPyodide((status, err) => setPyodideStatus(status, err ?? null)).catch(() => {
-        // Error will be surfaced cleanly if user tries to run
-      });
+      getPyodide((status, err) => setPyodideStatus(status, err ?? null))
+        .then((py) => {
+          warmStdlibIntrospection(py);
+          const pkgs = useProjectStore.getState().project.packages ?? [];
+          if (pkgs.length > 0) {
+            ensurePackagesLoaded(pkgs, (st) => setPackageLoadStatus(st)).catch(() => {});
+          }
+        })
+        .catch(() => {
+          // Error will be surfaced cleanly if user tries to run
+        });
     }, 1000);
     return () => clearTimeout(timer);
-  }, [setPyodideStatus]);
+  }, [setPyodideStatus, setPackageLoadStatus]);
+
+  // Whenever project switches to one with packages, pre-load them in background for autocomplete
+  useEffect(() => {
+    const pkgs = projectPackagesKey ? projectPackagesKey.split(',').filter(Boolean) : [];
+    if (pkgs.length > 0 && pyodideStatus === 'ready') {
+      ensurePackagesLoaded(pkgs, (st) => setPackageLoadStatus(st)).catch(() => {});
+    }
+  }, [projectPackagesKey, pyodideStatus, setPackageLoadStatus]);
 
   const handleStop = useCallback(() => {
     if (appInstanceRef.current) {
@@ -78,6 +98,18 @@ export const App: React.FC = () => {
 
       try {
         const pyodide = await getPyodide((status, err) => setPyodideStatus(status, err ?? null));
+        warmStdlibIntrospection(pyodide);
+
+        // Ensure project third-party packages (e.g. pandas, numpy) are loaded before running
+        const pkgs = snapshot.packages ?? [];
+        if (pkgs.length > 0) {
+          appendConsole({
+            level: 'info',
+            text: `Ensuring Python packages are loaded: ${pkgs.join(', ')}...`,
+          });
+          await ensurePackagesLoaded(pkgs, (st) => setPackageLoadStatus(st));
+        }
+
         // Wait a frame to guarantee RunPreviewModal's mount div exists
         await new Promise((r) => requestAnimationFrame(r));
         if (!useProjectStore.getState().isRunning || !runMountRef.current) return;
@@ -375,6 +407,7 @@ export const App: React.FC = () => {
       <NameControlModal />
       <StartModal />
       <ExportHtmlModal />
+      <PackageManagerModal />
       <HelpModal />
     </div>
   );

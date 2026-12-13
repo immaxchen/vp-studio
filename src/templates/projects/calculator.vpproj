@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "id": "tpl_calc",
+  "name": "Python Calculator",
+  "startupFormId": "form_calc",
+  "packages": [],
+  "modules": [],
+  "updatedAt": "2026-12-13T00:00:00.000Z",
+  "forms": [
+    {
+      "id": "form_calc",
+      "name": "main_form",
+      "title": "Python Calculator",
+      "width": 330,
+      "height": 325,
+      "bgColor": "#0f172a",
+      "controls": [
+        { "id": "c_lbl_display", "type": "Label", "name": "lbl_display", "x": 20, "y": 20, "width": 290, "height": 54, "zIndex": 1, "props": { "text": "0", "font_size": 26, "text_color": "#f8fafc", "bg_color": "#1e293b", "align": "right", "bold": true, "italic": false, "visible": true } },
+        { "id": "c_btn_7", "type": "Button", "name": "btn_7", "x": 20, "y": 90, "width": 65, "height": 44, "zIndex": 2, "props": { "text": "7", "bg_color": "#334155", "text_color": "#ffffff", "font_size": 17, "enabled": true, "visible": true } },
+        { "id": "c_btn_8", "type": "Button", "name": "btn_8", "x": 95, "y": 90, "width": 65, "height": 44, "zIndex": 3, "props": { "text": "8", "bg_color": "#334155", "text_color": "#ffffff", "font_size": 17, "enabled": true, "visible": true } },
+        { "id": "c_btn_9", "type": "Button", "name": "btn_9", "x": 170, "y": 90, "width": 65, "height": 44, "zIndex": 4, "props": { "text": "9", "bg_color": "#334155", "text_color": "#ffffff", "font_size": 17, "enabled": true, "visible": true } },
+        { "id": "c_btn_div", "type": "Button", "name": "btn_div", "x": 245, "y": 90, "width": 65, "height": 44, "zIndex": 5, "props": { "text": "/", "bg_color": "#f59e0b", "text_color": "#ffffff", "font_size": 17, "enabled": true, "visible": true } },
+        { "id": "c_btn_4", "type": "Button", "name": "btn_4", "x": 20, "y": 145, "width": 65, "height": 44, "zIndex": 6, "props": { "text": "4", "bg_color": "#334155", "text_color": "#ffffff", "font_size": 17, "enabled": true, "visible": true } },
+        { "id": "c_btn_5", "type": "Button", "name": "btn_5", "x": 95, "y": 145, "width": 65, "height": 44, "zIndex": 7, "props": { "text": "5", "bg_color": "#334155", "text_color": "#ffffff", "font_size": 17, "enabled": true, "visible": true } },
+        { "id": "c_btn_6", "type": "Button", "name": "btn_6", "x": 170, "y": 145, "width": 65, "height": 44, "zIndex": 8, "props": { "text": "6", "bg_color": "#334155", "text_color": "#ffffff", "font_size": 17, "enabled": true, "visible": true } },
+        { "id": "c_btn_mul", "type": "Button", "name": "btn_mul", "x": 245, "y": 145, "width": 65, "height": 44, "zIndex": 9, "props": { "text": "*", "bg_color": "#f59e0b", "text_color": "#ffffff", "font_size": 17, "enabled": true, "visible": true } },
+        { "id": "c_btn_1", "type": "Button", "name": "btn_1", "x": 20, "y": 200, "width": 65, "height": 44, "zIndex": 10, "props": { "text": "1", "bg_color": "#334155", "text_color": "#ffffff", "font_size": 17, "enabled": true, "visible": true } },
+        { "id": "c_btn_2", "type": "Button", "name": "btn_2", "x": 95, "y": 200, "width": 65, "height": 44, "zIndex": 11, "props": { "text": "2", "bg_color": "#334155", "text_color": "#ffffff", "font_size": 17, "enabled": true, "visible": true } },
+        { "id": "c_btn_3", "type": "Button", "name": "btn_3", "x": 170, "y": 200, "width": 65, "height": 44, "zIndex": 12, "props": { "text": "3", "bg_color": "#334155", "text_color": "#ffffff", "font_size": 17, "enabled": true, "visible": true } },
+        { "id": "c_btn_sub", "type": "Button", "name": "btn_sub", "x": 245, "y": 200, "width": 65, "height": 44, "zIndex": 13, "props": { "text": "-", "bg_color": "#f59e0b", "text_color": "#ffffff", "font_size": 17, "enabled": true, "visible": true } },
+        { "id": "c_btn_clear", "type": "Button", "name": "btn_clear", "x": 20, "y": 255, "width": 65, "height": 44, "zIndex": 14, "props": { "text": "C", "bg_color": "#ef4444", "text_color": "#ffffff", "font_size": 17, "enabled": true, "visible": true } },
+        { "id": "c_btn_0", "type": "Button", "name": "btn_0", "x": 95, "y": 255, "width": 65, "height": 44, "zIndex": 15, "props": { "text": "0", "bg_color": "#334155", "text_color": "#ffffff", "font_size": 17, "enabled": true, "visible": true } },
+        { "id": "c_btn_eq", "type": "Button", "name": "btn_eq", "x": 170, "y": 255, "width": 65, "height": 44, "zIndex": 16, "props": { "text": "=", "bg_color": "#10b981", "text_color": "#ffffff", "font_size": 17, "enabled": true, "visible": true } },
+        { "id": "c_btn_add", "type": "Button", "name": "btn_add", "x": 245, "y": 255, "width": 65, "height": 44, "zIndex": 17, "props": { "text": "+", "bg_color": "#f59e0b", "text_color": "#ffffff", "font_size": 17, "enabled": true, "visible": true } }
+      ],
+      "code": "# Python Calculator\nfrom vp import form\n\nexpression = \"\"\n\n\ndef press(char):\n    global expression\n    expression += char\n    form.lbl_display.text = expression\n\n\n@form.btn_clear.on_click\ndef clear():\n    global expression\n    expression = \"\"\n    form.lbl_display.text = \"0\"\n\n\n@form.btn_eq.on_click\ndef calculate():\n    global expression\n    if not expression:\n        return\n    try:\n        allowed = set(\"0123456789+-*/.() \")\n        if not all(ch in allowed for ch in expression):\n            raise ValueError(\"Invalid characters\")\n        result = eval(expression)\n        expression = str(round(result, 6) if isinstance(result, float) else result)\n        form.lbl_display.text = expression\n    except Exception:\n        form.lbl_display.text = \"Error\"\n        expression = \"\"\n\n\n# Bind all digit & operator buttons in a clean Python loop!\nfor btn_name, ch in [\n    (\"btn_0\", \"0\"), (\"btn_1\", \"1\"), (\"btn_2\", \"2\"), (\"btn_3\", \"3\"),\n    (\"btn_4\", \"4\"), (\"btn_5\", \"5\"), (\"btn_6\", \"6\"), (\"btn_7\", \"7\"),\n    (\"btn_8\", \"8\"), (\"btn_9\", \"9\"), (\"btn_add\", \"+\"), (\"btn_sub\", \"-\"),\n    (\"btn_mul\", \"*\"), (\"btn_div\", \"/\"),\n]:\n    btn = getattr(form, btn_name)\n    btn.on_click(lambda c=ch: press(c))\n"
+    }
+  ]
+}

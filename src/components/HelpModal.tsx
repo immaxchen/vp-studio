@@ -77,7 +77,20 @@ form.cvs_board.rect(20, 160, 80, 14, fill="#38bdf8")`}</pre>
           </section>
 
           <section>
-            <h4 className="font-bold text-sm mb-1.5 text-blue-600 dark:text-blue-400">3. Multi-Form Navigation & Async Sleep</h4>
+            <h4 className="font-bold text-sm mb-1.5 text-blue-600 dark:text-blue-400">3. File I/O, Virtual Disk &amp; Third-Party Packages</h4>
+            <pre className="p-2.5 rounded-lg bg-slate-900 text-slate-100 font-mono overflow-x-auto">{`# Install pandas/numpy via Project Explorer -> Packages -> Manage
+import pandas as pd
+from vp import form, upload_file, download_file
+
+@form.fpc_csv.on_select
+def analyze_csv():
+    df = pd.read_csv(form.fpc_csv.path)  # mirrored to virtual disk!
+    df.describe().to_csv("summary.csv")  # standard virtual-disk write
+    download_file("summary.csv")         # download to user's computer`}</pre>
+          </section>
+
+          <section>
+            <h4 className="font-bold text-sm mb-1.5 text-blue-600 dark:text-blue-400">4. Multi-Form Navigation &amp; Async Sleep</h4>
             <pre className="p-2.5 rounded-lg bg-slate-900 text-slate-100 font-mono overflow-x-auto">{`# Share data across forms & switch screens:
 app.state["score"] = 100
 app.show("result_form")
@@ -92,7 +105,7 @@ async def countdown():
           </section>
 
           <section>
-            <h4 className="font-bold text-sm mb-1.5 text-blue-600 dark:text-blue-400">4. Interactive Debugger & Keyboard Shortcuts</h4>
+            <h4 className="font-bold text-sm mb-1.5 text-blue-600 dark:text-blue-400">5. Interactive Debugger &amp; Keyboard Shortcuts</h4>
             <ul className="list-disc pl-5 space-y-1" style={{ color: 'var(--ide-text-muted)' }}>
               <li><strong>Breakpoints</strong>: Click in the left margin next to any line number in the Code Editor to add/remove a red breakpoint dot.</li>
               <li><strong>Debug Mode</strong>: Click <strong>Debug</strong> (🐛) to pause at breakpoints, step line-by-line (<code>F10</code> Step Over, <code>F11</code> Step Into, <code>Shift+F11</code> Step Out, <code>F5</code> Continue), and inspect live Local Variables.</li>

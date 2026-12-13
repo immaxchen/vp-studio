@@ -434,6 +434,36 @@ export const CONTROL_REGISTRY: Record<ControlType, ControlTypeDef> = {
     methods: [],
   },
 
+  FilePicker: {
+    type: 'FilePicker',
+    label: 'FilePicker',
+    category: 'Input',
+    prefix: 'fpc_',
+    placeholderName: 'fpc_data',
+    captionProp: 'text',
+    captionLabel: 'Button Label',
+    defaultWidth: 230,
+    defaultHeight: 34,
+    defaultProps: {
+      text: 'Choose File...',
+      accept: '',
+      enabled: true,
+      visible: true,
+    },
+    defaultEvent: 'on_select',
+    description: 'Uploads a local file and mirrors it to virtual disk (.text, .bytes, .file_name, .path).',
+    properties: [
+      { key: 'text', label: 'text', category: 'Appearance', kind: 'string', description: 'Label on the upload button.', pythonType: 'str' },
+      { key: 'accept', label: 'accept', category: 'Behavior', kind: 'string', description: 'Allowed file types, e.g. ".csv,.txt,.json" or "image/*".', pythonType: 'str' },
+      { key: 'enabled', label: 'enabled', category: 'Behavior', kind: 'boolean', description: 'Whether file selection is enabled.', pythonType: 'bool' },
+      { key: 'visible', label: 'visible', category: 'Behavior', kind: 'boolean', description: 'Whether the control is visible.', pythonType: 'bool' },
+    ],
+    events: [
+      { name: 'on_select', params: [], description: 'Triggered after the user picks a file from their computer.' },
+    ],
+    methods: [],
+  },
+
   Image: {
     type: 'Image',
     label: 'Image',

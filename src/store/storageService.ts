@@ -153,6 +153,10 @@ export function parseProjectFile(jsonText: string): VPProject {
       }))
     : [];
 
+  const packages = Array.isArray(parsed.packages)
+    ? parsed.packages.filter((p: any) => typeof p === 'string' && p.trim() !== '')
+    : [];
+
   const startupValid = forms.some((f: any) => f.id === parsed.startupFormId);
   return {
     schemaVersion: 1,
@@ -161,6 +165,7 @@ export function parseProjectFile(jsonText: string): VPProject {
     startupFormId: startupValid ? parsed.startupFormId : forms[0].id,
     forms,
     modules,
+    packages,
     updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : new Date().toISOString(),
   };
 }

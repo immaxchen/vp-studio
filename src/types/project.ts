@@ -14,6 +14,7 @@ export type ControlType =
   | 'ProgressBar'
   | 'DatePicker'
   | 'ColorPicker'
+  | 'FilePicker'
   | 'Image'
   | 'Canvas'
   | 'GroupBox'
@@ -60,6 +61,7 @@ export interface VPProject {
   startupFormId: string;
   forms: FormDef[];
   modules: ModuleDef[];
+  packages?: string[];
   updatedAt: string;
 }
 

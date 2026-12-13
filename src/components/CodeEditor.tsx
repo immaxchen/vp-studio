@@ -201,6 +201,8 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({ onBreakpointsChanged }) 
     if (/\bconfirm\s*\(/.test(activeForm.code)) needed.push('confirm');
     if (/\bprompt\s*\(/.test(activeForm.code)) needed.push('prompt');
     if (/\bsleep\s*\(/.test(activeForm.code)) needed.push('sleep');
+    if (/\bupload_file\s*\(/.test(activeForm.code)) needed.push('upload_file');
+    if (/\bdownload_file\s*\(/.test(activeForm.code)) needed.push('download_file');
     const updated = ensureVpImports(activeForm.code, needed);
     if (updated !== activeForm.code) {
       updateFormCode(activeForm.id, updated);

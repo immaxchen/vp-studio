@@ -541,6 +541,18 @@ async function mountVpApp({
         el.disabled = props.enabled === false;
         break;
 
+      case 'FilePicker': {
+        const btn = el.querySelector('.vp-ctrl-filepicker-btn');
+        const nameSpan = el.querySelector('.vp-ctrl-filepicker-name');
+        const fileInput = el.querySelector('input[type="file"]');
+        btn.textContent = props.text ?? 'Choose File...';
+        btn.disabled = props.enabled === false;
+        fileInput.accept = props.accept ?? '';
+        fileInput.disabled = props.enabled === false;
+        nameSpan.textContent = props.file_name || 'No file chosen';
+        break;
+      }
+
       case 'Image':
         el.src = props.src || '';
         el.style.objectFit = props.fit || 'contain';
@@ -785,6 +797,41 @@ async function mountVpApp({
           dispatchControlEvent(formState.def.id, cdef.id, 'on_change', []);
         };
         break;
+
+      case 'FilePicker': {
+        el = document.createElement('div');
+        el.className = 'vp-ctrl vp-ctrl-filepicker';
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'vp-ctrl-filepicker-btn';
+        const nameSpan = document.createElement('span');
+        nameSpan.className = 'vp-ctrl-filepicker-name';
+        const fileInput = document.createElement('input');
+        fileInput.type = 'file';
+        fileInput.style.display = 'none';
+        btn.onclick = () => {
+          if (props.enabled === false) return;
+          fileInput.value = '';
+          fileInput.click();
+        };
+        fileInput.onchange = async () => {
+          const file = fileInput.files && fileInput.files[0];
+          if (!file) return;
+          const meta = await writeUploadedFileToFs(file);
+          props.file_name = meta.name;
+          props.path = meta.path;
+          props.size = meta.size;
+          syncControlToPython(formState.def.id, cdef.id, 'file_name', meta.name);
+          syncControlToPython(formState.def.id, cdef.id, 'path', meta.path);
+          syncControlToPython(formState.def.id, cdef.id, 'size', meta.size);
+          applyControlProps(formState, { def: cdef, el, props });
+          dispatchControlEvent(formState.def.id, cdef.id, 'on_select', []);
+        };
+        el.appendChild(btn);
+        el.appendChild(nameSpan);
+        el.appendChild(fileInput);
+        break;
+      }
 
       case 'Image':
         el = document.createElement('img');
@@ -1096,10 +1143,74 @@ async function mountVpApp({
       }
     },
 
+    pickUploadFile(accept) {
+      return new Promise((resolve) => {
+        const input = document.createElement('input');
+        input.type = 'file';
+        if (accept) input.accept = accept;
+        input.style.display = 'none';
+        let settled = false;
+        const finish = (val) => {
+          if (settled) return;
+          settled = true;
+          input.remove();
+          resolve(val);
+        };
+        input.onchange = async () => {
+          const file = input.files && input.files[0];
+          if (!file) {
+            finish(null);
+            return;
+          }
+          const meta = await writeUploadedFileToFs(file);
+          finish(JSON.stringify(meta));
+        };
+        input.addEventListener('cancel', () => finish(null));
+        document.body.appendChild(input);
+        input.click();
+      });
+    },
+
+    downloadFile(filename, payload, isBinary) {
+      let blob;
+      if (isBinary) {
+        const binStr = atob(payload);
+        const bytes = new Uint8Array(binStr.length);
+        for (let i = 0; i < binStr.length; i++) {
+          bytes[i] = binStr.charCodeAt(i);
+        }
+        blob = new Blob([bytes], { type: 'application/octet-stream' });
+      } else {
+        blob = new Blob([payload], { type: 'text/plain;charset=utf-8' });
+      }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename || 'download.txt';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    },
+
     logError(tbStr, fileName, lineNo) {
       onError(tbStr, fileName, lineNo);
     },
   };
+
+  async function writeUploadedFileToFs(file) {
+    const uploadDir = '/vp_uploads';
+    try {
+      pyodide.FS.mkdir(uploadDir);
+    } catch {
+      // already exists
+    }
+    const safeName = (file.name || 'upload.bin').replace(/[\\/]/g, '_');
+    const path = `${uploadDir}/${safeName}`;
+    const buf = await file.arrayBuffer();
+    pyodide.FS.writeFile(path, new Uint8Array(buf));
+    return { name: file.name, path, size: buf.byteLength };
+  }
 
   // Wire stdout / stderr capture
   pyodide.setStdout({
@@ -1113,10 +1224,16 @@ async function mountVpApp({
     },
   });
 
-  // Prepare clean virtual workspace directory in Pyodide FS
+  // Prepare clean virtual workspace & uploads directories in Pyodide FS
   const workDir = '/vp_workspace';
+  const uploadDir = '/vp_uploads';
   try {
     pyodide.FS.mkdir(workDir);
+  } catch {
+    // already exists
+  }
+  try {
+    pyodide.FS.mkdir(uploadDir);
   } catch {
     // already exists
   }
@@ -1135,11 +1252,12 @@ async function mountVpApp({
     moduleNames.push(fname.replace(/\.py$/, ''));
   }
 
-  // Bootstrap Python sys.path & purge old user modules from sys.modules
+  // Bootstrap Python sys.path, working directory & purge old user modules from sys.modules
   pyodide.globals.set('__vp_js_bridge__', jsBridge);
   pyodide.globals.set('__vp_user_mod_names__', JSON.stringify(moduleNames));
   pyodide.runPython(`
-import sys, json
+import os, sys, json
+os.chdir('/vp_workspace')
 if '/vp_workspace' not in sys.path:
     sys.path.insert(0, '/vp_workspace')
 for _m in ['vp', 'vp_debugger'] + json.loads(__vp_user_mod_names__):

@@ -36,20 +36,35 @@ Access the current form through `form`:
 | `@form.on_close` | event | Runs right before switching away from or closing this form |
 | `@form.on_key_down` | event `(key)` | Runs when a key is pressed (e.g. `"ArrowLeft"`, `"Enter"`, `"a"`) |
 
-### Built-in Dialogs & Async Sleep
+### Built-in Dialogs, File I/O & Async Sleep
 - `alert(message, title="Message")` — Show a popup message box.
 - `confirm(message, title="Confirm") -> bool` — Ask an OK/Cancel question (`True` / `False`).
 - `prompt(message, default="") -> str | None` — Ask the user to type a value.
-- `await sleep(seconds)` — Non-blocking pause inside an `async def` event handler:
+- `await sleep(seconds)` — Non-blocking pause inside an `async def` event handler.
+- `await upload_file(accept="") -> UploadedFile | None` — Open the browser file picker; returns an object with `.name`, `.text`, `.bytes`, `.size`, and `.path` (mirrored on Pyodide's virtual disk for `open()` or `pandas.read_csv()`).
+- `download_file(filename, content=None)` — Download text/bytes directly to the user's computer, OR omit `content` (`download_file("summary.csv")`) to download a file previously written to the virtual disk via `open()` or `df.to_csv()`.
 
 ```python
-@form.btn_countdown.on_click
-async def countdown():
-    for n in [3, 2, 1]:
-        form.lbl_status.text = f"Starting in {n}..."
-        await sleep(1)
-    form.lbl_status.text = "Go!"
+# Standard Python virtual-disk temp files + browser download:
+with open("notes.txt", "w") as f:
+    f.write("Hello from VP Studio!")
+download_file("notes.txt")
+
+# Or download text directly:
+download_file("hello.txt", "Direct text download!")
+
+# Or trigger upload inside an async handler:
+@form.btn_import.on_click
+async def import_text():
+    f = await upload_file(".txt,.csv")
+    if f:
+        form.txa_notes.value = f.text
 ```
+
+### Third-Party Packages (Package Manager)
+Click **Manage** next to **Packages** in **Project Explorer** to search and add any of the 250+ official Pyodide libraries (`pandas`, `numpy`, `matplotlib`, `pillow`, `scipy`, `sympy`, `scikit-learn`, `beautifulsoup4`, etc.).
+- Packages are saved with your project (in Browser Storage, `.vpproj`, and Exported `.html`).
+- Saving in the Package Manager immediately pre-loads packages in the background and enables live Monaco autocomplete (including `as` aliases like `import pandas as pd` → `pd.read_csv`).
 
 ### Multi-Form Apps & Shared `.py` Modules
 Click **`+`** or the **file icon** in **Project Explorer** to add extra Forms or shared `.py` modules (e.g. `helpers.py`):
@@ -69,7 +84,7 @@ from helpers import calculate_grade
 
 ---
 
-## 3. Controls Reference (All 22 Controls)
+## 3. Controls Reference (All 23 Controls)
 
 All visual controls share common geometry/visibility properties (`x`, `y`, `width`, `height`, `visible`).
 
@@ -107,6 +122,7 @@ def greet():
 | **ProgressBar** | `prg_` | `value` (`float`), `max` (`float`), `color` (`str`), `show_text` (`bool`), `visible` (`bool`) | — | — |
 | **DatePicker** | `dtp_` | `value` (`str`, `"YYYY-MM-DD"`), `enabled` (`bool`), `visible` (`bool`) | — | `on_change` |
 | **ColorPicker** | `clr_` | `value` (`str`, `"#rrggbb"`), `enabled` (`bool`), `visible` (`bool`) | — | `on_change` |
+| **FilePicker** | `fpc_` | `text` (`str`), `accept` (`str`, e.g. `".csv,.txt"`), `enabled` (`bool`), `visible` (`bool`), plus read-only `.file_name`, `.text`, `.bytes`, `.size`, `.path` | — | `on_select` |
 
 ```python
 # Reactive Python lists update the UI automatically!
@@ -188,7 +204,7 @@ if score > best:
 
 - **Browser Storage (`Save` / `Save As...`)**: Saves named project slots inside your browser's `localStorage`. Manage slots (open, rename, duplicate, delete) from **Projects** (`Start Window`).
 - **Download / Upload `.vpproj`**: Downloads your entire project (forms, layout, embedded images, Python code, and shared modules) as a portable JSON file that can be uploaded on another computer.
-- **Export Standalone `.html`**: Click **Export HTML** to download a single self-contained `.html` file. Double-click it anywhere to run your app directly in a web browser (loads Pyodide from CDN). You can choose between **Desktop Window** or **Borderless Card** presentation and configure the **Output Console** drawer.
+- **Export Standalone `.html`**: Click **Export HTML** to download a single self-contained `.html` file. Double-click it anywhere to run your app directly in a web browser (loads Pyodide and any project packages from CDN). You can choose between **Desktop Window** or **Borderless Card** presentation and configure the **Output Console** initial state (`Auto`, `Always Open`, or `Hidden`) — in all modes, the bottom-right **`>_ Console`** button lets you toggle the Console open or closed anytime.
 
 ---
 

@@ -138,9 +138,9 @@ export const ExportHtmlModal: React.FC = () => {
                 color: 'var(--ide-text)',
               }}
             >
-              <option value="auto">Auto (show automatically if an error occurs)</option>
-              <option value="always">Always Visible (good for print() debugging)</option>
-              <option value="hidden">Hidden (clean end-user experience)</option>
+              <option value="auto">Auto (hidden initially, opens automatically on error)</option>
+              <option value="always">Always Open (starts expanded, can be minimized & reopened)</option>
+              <option value="hidden">Hidden (never auto-opens; toggleable via corner button)</option>
             </select>
           </div>
 

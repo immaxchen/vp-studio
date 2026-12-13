@@ -1,4 +1,5 @@
 import { CONTROL_REGISTRY, FORM_EVENTS } from '../controls/registry';
+import { getIntrospectedMembers, POPULAR_PACKAGES } from '../runtime/packageManager';
 import { useProjectStore } from '../store/useProjectStore';
 import { formatPythonCode } from './pythonFormatter';
 
@@ -348,6 +349,24 @@ function registerVpProviders(monaco: any) {
               range,
             });
           }
+          if (ctrl.type === 'FilePicker') {
+            for (const fp of [
+              { label: 'file_name', detail: 'str', doc: 'Uploaded file name (e.g. "scores.csv").' },
+              { label: 'path', detail: 'str', doc: 'Virtual disk path (e.g. "/vp_uploads/scores.csv") for open() or pandas.read_csv().' },
+              { label: 'text', detail: 'str', doc: 'Uploaded file content decoded as UTF-8 text.' },
+              { label: 'bytes', detail: 'bytes', doc: 'Raw binary bytes of the uploaded file.' },
+              { label: 'size', detail: 'int', doc: 'File size in bytes.' },
+            ]) {
+              suggestions.push({
+                label: fp.label,
+                kind: monaco.languages.CompletionItemKind.Property,
+                detail: fp.detail,
+                documentation: fp.doc,
+                insertText: fp.label,
+                range,
+              });
+            }
+          }
           for (const method of def.methods) {
             suggestions.push({
               label: method.name,
@@ -440,12 +459,40 @@ function registerVpProviders(monaco: any) {
         return { suggestions };
       }
 
-      // D. After `<shared_module>.`
+      // D0. After `import ` or `from ` -> suggest installed project packages, shared modules, and stdlib
+      if (/^\s*(?:import|from)\s+[A-Za-z0-9_]*$/.test(linePrefix)) {
+        const pkgImports = new Map<string, string>();
+        pkgImports.set('vp', 'VP Studio SDK (form, app, alert, upload_file, download_file)');
+        for (const mod of state.project.modules) {
+          pkgImports.set(mod.name.replace(/\.py$/, ''), `Project module (${mod.name})`);
+        }
+        const popMap = new Map(POPULAR_PACKAGES.map((p) => [p.name.toLowerCase(), p]));
+        for (const pkg of state.project.packages ?? []) {
+          const pop = popMap.get(pkg.toLowerCase());
+          const impName = pop?.imports[0] ?? pkg.replace(/-/g, '_');
+          pkgImports.set(impName, `Installed project package (${pkg})`);
+        }
+        for (const std of ['math', 'random', 'json', 'datetime', 'csv', 're', 'os', 'pathlib', 'statistics', 'collections', 'itertools', 'time']) {
+          if (!pkgImports.has(std)) pkgImports.set(std, 'Python standard library');
+        }
+        for (const [modName, detail] of pkgImports.entries()) {
+          suggestions.push({
+            label: modName,
+            kind: monaco.languages.CompletionItemKind.Module,
+            detail,
+            insertText: modName,
+            range,
+          });
+        }
+        return { suggestions };
+      }
+
+      // D. After `<shared_module>.` OR `<imported_pkg_or_alias>.` (e.g. `pd.`, `np.`, `random.`, `math.`)
       const modDotMatch = linePrefix.match(/(?:^|[^A-Za-z0-9_])([A-Za-z_][A-Za-z0-9_]*)\.[A-Za-z0-9_]*$/);
       if (modDotMatch) {
-        const modName = modDotMatch[1];
+        const ident = modDotMatch[1];
         const projMod = state.project.modules.find(
-          (m) => m.name.replace(/\.py$/, '') === modName
+          (m) => m.name.replace(/\.py$/, '') === ident
         );
         if (projMod) {
           for (const sym of extractPythonSymbols(projMod.code)) {
@@ -462,7 +509,39 @@ function registerVpProviders(monaco: any) {
           }
           return { suggestions };
         }
-        // Unknown member access (e.g. `foo.bar`) — let Monaco handle or return empty
+
+        // Resolve aliases like `import pandas as pd` -> `pandas`
+        const fullCode = model.getValue();
+        const aliasMap = new Map<string, string>();
+        for (const line of fullCode.split('\n')) {
+          const mAlias = line.match(/^\s*import\s+([A-Za-z_][A-Za-z0-9_.]*)\s+as\s+([A-Za-z_][A-Za-z0-9_]*)/);
+          if (mAlias) aliasMap.set(mAlias[2], mAlias[1]);
+          const mPlain = line.match(/^\s*import\s+([A-Za-z_][A-Za-z0-9_]*)\b/);
+          if (mPlain) aliasMap.set(mPlain[1], mPlain[1]);
+        }
+        const realModName = aliasMap.get(ident) ?? ident;
+        const members = getIntrospectedMembers(realModName);
+        if (members && members.length > 0) {
+          for (const mem of members) {
+            suggestions.push({
+              label: mem.name,
+              kind:
+                mem.kind === 'function'
+                  ? monaco.languages.CompletionItemKind.Function
+                  : mem.kind === 'class'
+                    ? monaco.languages.CompletionItemKind.Class
+                    : mem.kind === 'module'
+                      ? monaco.languages.CompletionItemKind.Module
+                      : monaco.languages.CompletionItemKind.Variable,
+              detail: mem.detail,
+              insertText: mem.kind === 'function' ? `${mem.name}()` : mem.name,
+              range,
+            });
+          }
+          return { suggestions };
+        }
+
+        // Unknown member access — return empty
         return { suggestions: [] };
       }
 
@@ -496,6 +575,8 @@ function registerVpProviders(monaco: any) {
         { label: 'confirm', kind: monaco.languages.CompletionItemKind.Function, detail: 'confirm(message) -> bool', insertText: 'confirm("${1:Are you sure?}")', snippet: true },
         { label: 'prompt', kind: monaco.languages.CompletionItemKind.Function, detail: 'prompt(message, default="") -> str | None', insertText: 'prompt("${1:Enter value:}")', snippet: true },
         { label: 'sleep', kind: monaco.languages.CompletionItemKind.Function, detail: 'await sleep(seconds) — use inside async def', insertText: 'await sleep(${1:0.5})', snippet: true },
+        { label: 'upload_file', kind: monaco.languages.CompletionItemKind.Function, detail: 'await upload_file(accept="") -> UploadedFile | None', insertText: 'await upload_file("${1:.csv,.txt}")', snippet: true },
+        { label: 'download_file', kind: monaco.languages.CompletionItemKind.Function, detail: 'download_file(filename, content=None) — download text/bytes or virtual disk file', insertText: 'download_file("${1:output.txt}", ${2:text})', snippet: true },
       ];
       for (const h of helpers) {
         if (seen.has(h.label)) continue;

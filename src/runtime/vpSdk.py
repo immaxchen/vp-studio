@@ -5,8 +5,10 @@ multi-form navigation, and dialog helpers backed by the JS runtime bridge.
 """
 
 import asyncio
+import base64
 import inspect
 import json
+import os
 import traceback
 
 _bridge = None
@@ -377,6 +379,64 @@ class StorageControlProxy(ControlProxy):
         return json.loads(raw)
 
 
+class UploadedFile:
+    """Represents a file uploaded from the user's computer and mirrored to virtual disk."""
+
+    def __init__(self, name, path, size):
+        self.name = name
+        self.path = path
+        self.size = size
+
+    @property
+    def bytes(self):
+        with open(self.path, "rb") as fp:
+            return fp.read()
+
+    @property
+    def text(self):
+        with open(self.path, "r", encoding="utf-8", errors="replace") as fp:
+            return fp.read()
+
+    def __repr__(self):
+        return f"UploadedFile(name={self.name!r}, size={self.size}, path={self.path!r})"
+
+
+class FilePickerControlProxy(ControlProxy):
+    def __init__(self, form_id, ctrl_id, name, ctrl_type, initial_props):
+        super().__init__(form_id, ctrl_id, name, ctrl_type, initial_props)
+        self._props.setdefault("file_name", "")
+        self._props.setdefault("path", "")
+        self._props.setdefault("size", 0)
+
+    @property
+    def file_name(self):
+        return self._props.get("file_name", "")
+
+    @property
+    def path(self):
+        return self._props.get("path", "")
+
+    @property
+    def size(self):
+        return self._props.get("size", 0)
+
+    @property
+    def bytes(self):
+        p = self._props.get("path", "")
+        if not p or not os.path.exists(p):
+            return b""
+        with open(p, "rb") as fp:
+            return fp.read()
+
+    @property
+    def text(self):
+        p = self._props.get("path", "")
+        if not p or not os.path.exists(p):
+            return ""
+        with open(p, "r", encoding="utf-8", errors="replace") as fp:
+            return fp.read()
+
+
 def _create_control_proxy(form_id, cdef):
     ctype = cdef["type"]
     props = dict(cdef.get("props", {}))
@@ -399,6 +459,8 @@ def _create_control_proxy(form_id, cdef):
         return SoundControlProxy(form_id, cdef["id"], cdef["name"], ctype, props)
     if ctype == "Storage":
         return StorageControlProxy(form_id, cdef["id"], cdef["name"], ctype, props)
+    if ctype == "FilePicker":
+        return FilePickerControlProxy(form_id, cdef["id"], cdef["name"], ctype, props)
     return ControlProxy(form_id, cdef["id"], cdef["name"], ctype, props)
 
 
@@ -543,3 +605,35 @@ def prompt(message, default=""):
 
 async def sleep(seconds):
     await asyncio.sleep(float(seconds))
+
+
+async def upload_file(accept=""):
+    """Open the browser file picker, mirror the file to virtual disk, and return UploadedFile or None."""
+    if _bridge is None:
+        return None
+    raw_json = await _bridge.pickUploadFile(str(accept))
+    if not raw_json:
+        return None
+    info = json.loads(raw_json)
+    return UploadedFile(info["name"], info["path"], info["size"])
+
+
+def download_file(filename, content=None):
+    """Download a file to the user's computer.
+
+    - `download_file("report.txt", "hello")` downloads text/bytes directly.
+    - `download_file("summary.csv")` reads an existing file from the virtual disk and downloads it.
+    """
+    if _bridge is None:
+        return
+    if content is None:
+        with open(filename, "rb") as fp:
+            raw_bytes = fp.read()
+        b64 = base64.b64encode(raw_bytes).decode("ascii")
+        _bridge.downloadFile(os.path.basename(str(filename)), b64, True)
+        return
+    if isinstance(content, (bytes, bytearray)):
+        b64 = base64.b64encode(bytes(content)).decode("ascii")
+        _bridge.downloadFile(str(filename), b64, True)
+        return
+    _bridge.downloadFile(str(filename), str(content), False)

@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "tpl_csv_pandas",
+  "name": "CSV Data Explorer (Pandas)",
+  "startupFormId": "form_csv",
+  "packages": ["pandas"],
+  "modules": [],
+  "updatedAt": "2026-12-13T00:00:00.000Z",
+  "forms": [
+    {
+      "id": "form_csv",
+      "name": "main_form",
+      "title": "CSV Data Explorer (Pandas + File I/O)",
+      "width": 700,
+      "height": 460,
+      "bgColor": "#f8fafc",
+      "controls": [
+        { "id": "c_csv_picker", "type": "FilePicker", "name": "fpc_csv", "x": 20, "y": 18, "width": 290, "height": 34, "zIndex": 1, "props": { "text": "Upload CSV...", "accept": ".csv,.txt", "enabled": true, "visible": true } },
+        { "id": "c_csv_sample", "type": "Button", "name": "btn_sample", "x": 325, "y": 18, "width": 175, "height": 34, "zIndex": 2, "props": { "text": "Download Sample CSV", "bg_color": "#64748b", "text_color": "#ffffff", "font_size": 12, "enabled": true, "visible": true } },
+        { "id": "c_csv_export", "type": "Button", "name": "btn_export", "x": 515, "y": 18, "width": 165, "height": 34, "zIndex": 3, "props": { "text": "Download Summary", "bg_color": "#10b981", "text_color": "#ffffff", "font_size": 12, "enabled": true, "visible": true } },
+        { "id": "c_csv_tbl", "type": "Table", "name": "tbl_data", "x": 20, "y": 68, "width": 330, "height": 330, "zIndex": 4, "props": { "columns": ["Subject", "Score"], "rows": [["Math", 92], ["Science", 88], ["English", 95], ["History", 84]], "visible": true } },
+        { "id": "c_csv_chart", "type": "Chart", "name": "cht_scores", "x": 365, "y": 68, "width": 315, "height": 330, "zIndex": 5, "props": { "chart_type": "bar", "title": "Values by Category", "data": { "Math": 92, "Science": 88, "English": 95, "History": 84 }, "color": "#2563eb", "visible": true } },
+        { "id": "c_csv_status", "type": "Label", "name": "lbl_status", "x": 20, "y": 412, "width": 660, "height": 30, "zIndex": 6, "props": { "text": "Upload any 2-column CSV (label, value) or download a sample CSV to try!", "font_size": 13, "text_color": "#334155", "bg_color": "transparent", "align": "left", "bold": false, "italic": false, "visible": true } }
+      ],
+      "code": "# CSV Data Explorer — Showcases Pandas + FilePicker + Virtual Disk + download_file\nimport pandas as pd\nfrom vp import form, alert, download_file\n\ncurrent_df = None\n\n\n@form.on_load\ndef init():\n    global current_df\n    current_df = pd.DataFrame(\n        form.tbl_data.rows,\n        columns=list(form.tbl_data.columns),\n    )\n    avg = current_df.iloc[:, 1].mean()\n    form.lbl_status.text = f\"Loaded {len(current_df)} rows — Average: {avg:.1f}\"\n\n\n@form.fpc_csv.on_select\ndef load_csv():\n    global current_df\n    try:\n        # Uploaded files are automatically mirrored on virtual disk at `.path`!\n        df = pd.read_csv(form.fpc_csv.path)\n        current_df = df\n        form.tbl_data.columns = [str(c) for c in df.columns]\n        form.tbl_data.rows = df.values.tolist()\n\n        if len(df.columns) >= 2:\n            grouped = df.groupby(df.columns[0])[df.columns[1]].mean()\n            form.cht_scores.title = f\"Average {df.columns[1]} by {df.columns[0]}\"\n            form.cht_scores.data = {str(k): round(float(v), 2) for k, v in grouped.items()}\n\n        form.lbl_status.text = f\"Loaded {form.fpc_csv.file_name} ({len(df)} rows)\"\n    except Exception as err:\n        alert(f\"Could not read CSV: {err}\")\n\n\n@form.btn_sample.on_click\ndef download_sample():\n    sample_csv = \"Subject,Score\\nMath,96\\nScience,91\\nCoding,100\\nArt,87\\n\"\n    download_file(\"sample_scores.csv\", sample_csv)\n\n\n@form.btn_export.on_click\ndef export_summary():\n    if current_df is None:\n        return\n    # Write to Pyodide virtual disk first, then download directly by filename!\n    summary_df = current_df.describe()\n    summary_df.to_csv(\"summary.csv\")\n    download_file(\"summary.csv\")\n"
+    }
+  ]
+}

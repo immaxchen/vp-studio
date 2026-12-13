@@ -66,10 +66,8 @@ export const RunPreviewModal: React.FC<RunPreviewModalProps> = ({ mountRef, onSt
 
   return (
     <div
-      className={`fixed inset-0 z-40 ${
-        isDebugging
-          ? 'pointer-events-none'
-          : 'bg-black/35 backdrop-blur-[1px] flex items-center justify-center'
+      className={`fixed inset-0 z-40 pointer-events-none ${
+        isDebugging ? '' : 'flex items-center justify-center'
       }`}
     >
       <div

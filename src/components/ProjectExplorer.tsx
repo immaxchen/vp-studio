@@ -10,6 +10,9 @@ import {
   ChevronDown,
   Component,
   Edit3,
+  Package,
+  Loader2,
+  Check,
 } from 'lucide-react';
 import { useProjectStore } from '../store/useProjectStore';
 import { validateModuleName, validatePythonIdentifier } from '../utils/codeGen';
@@ -26,6 +29,8 @@ export const ProjectExplorer: React.FC = () => {
   const setStartupForm = useProjectStore((s) => s.setStartupForm);
   const addModule = useProjectStore((s) => s.addModule);
   const deleteModule = useProjectStore((s) => s.deleteModule);
+  const setShowPackageModal = useProjectStore((s) => s.setShowPackageModal);
+  const packageLoadStatus = useProjectStore((s) => s.packageLoadStatus);
 
   const [expandedForms, setExpandedForms] = useState<Record<string, boolean>>({});
   const [addingKind, setAddingKind] = useState<'form' | 'module' | null>(null);
@@ -108,6 +113,13 @@ export const ProjectExplorer: React.FC = () => {
             className="p-0.5 rounded hover:bg-blue-500/15 hover:text-blue-600"
           >
             <FileCode2 className="w-3.5 h-3.5" />
+          </button>
+          <button
+            title="Manage Python Packages (pandas, numpy, etc.)"
+            onClick={() => setShowPackageModal(true)}
+            className="p-0.5 rounded hover:bg-purple-500/15 hover:text-purple-600"
+          >
+            <Package className="w-3.5 h-3.5" />
           </button>
         </div>
       </div>
@@ -334,6 +346,57 @@ export const ProjectExplorer: React.FC = () => {
                     >
                       <Trash2 className="w-3 h-3" />
                     </button>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
+        {/* Packages group */}
+        <div className="pt-1">
+          <div
+            className="flex items-center justify-between px-1 py-0.5 font-semibold text-[11px]"
+            style={{ color: 'var(--ide-text-muted)' }}
+          >
+            <span className="flex items-center gap-1.5">
+              <Package className="w-3.5 h-3.5 text-purple-500" />
+              <span>Packages ({(project.packages ?? []).length})</span>
+            </span>
+            <button
+              onClick={() => setShowPackageModal(true)}
+              className="text-[10px] px-1.5 py-0.2 rounded border hover:bg-purple-500/10 text-purple-700 dark:text-purple-300 font-medium"
+              style={{ borderColor: 'var(--ide-border)' }}
+            >
+              Manage
+            </button>
+          </div>
+
+          <div className="pl-2 space-y-0.5 mt-0.5">
+            {(project.packages ?? []).length === 0 ? (
+              <button
+                onClick={() => setShowPackageModal(true)}
+                className="w-full text-left px-2 py-1 text-[11px] italic opacity-60 hover:opacity-100 hover:underline"
+              >
+                + Add packages (pandas, numpy...)
+              </button>
+            ) : (
+              (project.packages ?? []).map((pkg) => {
+                const isLoading = packageLoadStatus.loading.includes(pkg);
+                const isLoaded = packageLoadStatus.loaded.includes(pkg);
+                return (
+                  <div
+                    key={pkg}
+                    onClick={() => setShowPackageModal(true)}
+                    className="flex items-center justify-between px-1.5 py-0.5 rounded cursor-pointer hover:bg-black/5 dark:hover:bg-white/10 font-mono text-[11px]"
+                  >
+                    <span className="truncate">{pkg}</span>
+                    {isLoading ? (
+                      <Loader2 className="w-3 h-3 animate-spin text-amber-500 flex-shrink-0" />
+                    ) : isLoaded ? (
+                      <Check className="w-3 h-3 text-emerald-500 flex-shrink-0" />
+                    ) : (
+                      <span className="w-2 h-2 rounded-full bg-slate-400 flex-shrink-0" />
+                    )}
                   </div>
                 );
               })
