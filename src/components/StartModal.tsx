@@ -41,6 +41,8 @@ export const StartModal: React.FC = () => {
   const showStartModal = useProjectStore((s) => s.showStartModal);
   const setShowStartModal = useProjectStore((s) => s.setShowStartModal);
   const loadProject = useProjectStore((s) => s.loadProject);
+  const isDirty = useProjectStore((s) => s.isDirty);
+  const currentProjectName = useProjectStore((s) => s.project.name);
   const appendConsole = useProjectStore((s) => s.appendConsole);
 
   const [slots, setSlots] = useState<SavedProjectSlot[]>([]);
@@ -56,7 +58,15 @@ export const StartModal: React.FC = () => {
 
   const hasSaved = slots.length > 0;
 
+  const confirmDiscardIfDirty = (targetLabel: string): boolean => {
+    if (!isDirty) return true;
+    return window.confirm(
+      `You have unsaved changes in "${currentProjectName}".\n\nDiscard them and open "${targetLabel}"?`
+    );
+  };
+
   const handleOpenSlot = (slot: SavedProjectSlot) => {
+    if (!confirmDiscardIfDirty(slot.name)) return;
     loadProject(slot.project, slot.id);
     setShowStartModal(false);
     appendConsole({ level: 'info', text: `Loaded saved project "${slot.name}"` });
@@ -65,6 +75,7 @@ export const StartModal: React.FC = () => {
   const handleOpenTemplate = (tplId: string) => {
     const tpl = STARTER_TEMPLATES.find((t) => t.id === tplId);
     if (!tpl) return;
+    if (!confirmDiscardIfDirty(tpl.title)) return;
     loadProject(tpl.build(), null);
     setShowStartModal(false);
     if (tpl.id !== 'blank') {
@@ -91,6 +102,10 @@ export const StartModal: React.FC = () => {
   const handleUploadVpProj = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (!confirmDiscardIfDirty(file.name)) {
+      e.target.value = '';
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
       try {
@@ -207,16 +222,6 @@ export const StartModal: React.FC = () => {
           <Sparkles className="w-4 h-4 text-blue-600" />
           <h3 className="font-semibold text-sm">Starter Templates</h3>
         </div>
-        {!hasSaved && (
-          <button
-            onClick={() => fileInputRef.current?.click()}
-            className="px-2.5 py-1 rounded-md border text-xs font-medium flex items-center gap-1.5 hover:bg-blue-500/10 text-blue-600 dark:text-blue-400"
-            style={{ borderColor: 'var(--ide-border)' }}
-          >
-            <Upload className="w-3.5 h-3.5" />
-            <span>Import .vpproj File</span>
-          </button>
-        )}
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
@@ -323,7 +328,7 @@ export const StartModal: React.FC = () => {
             style={{ borderColor: 'var(--ide-border)' }}
           >
             <FilePlus2 className="w-3.5 h-3.5" />
-            <span>Continue with Blank Project</span>
+            <span>Continue with Current Project</span>
           </button>
         </div>
       </div>

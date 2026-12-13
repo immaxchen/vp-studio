@@ -62,6 +62,17 @@ export function saveProjectToSlot(
   return newSlot;
 }
 
+export function findSavedSlotByName(
+  name: string,
+  excludeSlotId?: string | null
+): SavedProjectSlot | undefined {
+  const normalized = name.trim().toLowerCase();
+  if (!normalized) return undefined;
+  return listSavedSlots().find(
+    (s) => s.id !== excludeSlotId && s.name.trim().toLowerCase() === normalized
+  );
+}
+
 export function renameSavedSlot(slotId: string, newName: string): SavedProjectSlot[] {
   const trimmed = newName.trim();
   if (!trimmed) return listSavedSlots();

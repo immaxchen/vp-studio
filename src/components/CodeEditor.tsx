@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Code2, Sparkles, CircleDot } from 'lucide-react';
+import { Code2, Sparkles, CircleDot, AlignLeft } from 'lucide-react';
 import { CONTROL_REGISTRY, FORM_EVENTS } from '../controls/registry';
 import { useProjectStore } from '../store/useProjectStore';
 import { ensureVpImports } from '../utils/codeGen';
 import { loadMonacoFromCdn } from '../utils/monacoConfig';
+import { formatPythonCode } from '../utils/pythonFormatter';
 
 interface CodeEditorProps {
   onBreakpointsChanged?: (bpMap: Record<string, number[]>) => void;
@@ -74,7 +75,8 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({ onBreakpointsChanged }) 
           insertSpaces: true,
           scrollBeyondLastLine: false,
           padding: { top: 8, bottom: 8 },
-          quickSuggestions: { other: true, strings: false, comments: false },
+          quickSuggestions: { other: true, strings: true, comments: false },
+          wordBasedSuggestions: 'currentDocument',
         });
         editorRef.current = editor;
 
@@ -205,6 +207,22 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({ onBreakpointsChanged }) 
     }
   };
 
+  const handleFormatDocument = () => {
+    const editor = editorRef.current;
+    if (editor) {
+      editor.getAction('editor.action.formatDocument')?.run();
+      return;
+    }
+    const formatted = formatPythonCode(currentCode);
+    if (formatted !== currentCode) {
+      if (activeDocument.kind === 'form' && activeForm) {
+        updateFormCode(activeForm.id, formatted);
+      } else if (activeModule) {
+        updateModuleCode(activeModule.id, formatted);
+      }
+    }
+  };
+
   const selectedCtrlObj =
     activeForm && selectedObjectId !== '__form__'
       ? activeForm.controls.find((c) => c.id === selectedObjectId) ?? null
@@ -237,66 +255,78 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({ onBreakpointsChanged }) 
           )}
         </div>
 
-        {activeDocument.kind === 'form' && activeForm && (
-          <div className="flex items-center gap-1.5">
-            <select
-              value={selectedObjectId}
-              onChange={(e) => setSelectedObjectId(e.target.value)}
-              title="Select Form or Control"
-              className="px-1.5 py-0.5 text-[11px] font-mono rounded border outline-none max-w-[130px]"
-              style={{
-                backgroundColor: 'var(--ide-surface)',
-                borderColor: 'var(--ide-border)',
-                color: 'var(--ide-text)',
-              }}
-            >
-              <option value="__form__">(form)</option>
-              {activeForm.controls.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
+        <div className="flex items-center gap-1.5">
+          {activeDocument.kind === 'form' && activeForm && (
+            <>
+              <select
+                value={selectedObjectId}
+                onChange={(e) => setSelectedObjectId(e.target.value)}
+                title="Select Form or Control"
+                className="px-1.5 py-0.5 text-[11px] font-mono rounded border outline-none max-w-[125px]"
+                style={{
+                  backgroundColor: 'var(--ide-surface)',
+                  borderColor: 'var(--ide-border)',
+                  color: 'var(--ide-text)',
+                }}
+              >
+                <option value="__form__">(form)</option>
+                {activeForm.controls.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
 
-            <select
-              value=""
-              onChange={(e) => {
-                const evName = e.target.value;
-                if (!evName) return;
-                openOrCreateEventHandler(
-                  selectedCtrlObj
-                    ? { kind: 'control', controlId: selectedCtrlObj.id }
-                    : { kind: 'form' },
-                  evName
-                );
-              }}
-              title="Jump to or generate event handler"
-              className="px-1.5 py-0.5 text-[11px] font-mono rounded border outline-none max-w-[115px]"
-              style={{
-                backgroundColor: 'var(--ide-surface)',
-                borderColor: 'var(--ide-border)',
-                color: 'var(--ide-text)',
-              }}
-            >
-              <option value="">(Events)</option>
-              {availableEvents.map((ev) => (
-                <option key={ev.name} value={ev.name}>
-                  {ev.name}
-                </option>
-              ))}
-            </select>
+              <select
+                value=""
+                onChange={(e) => {
+                  const evName = e.target.value;
+                  if (!evName) return;
+                  openOrCreateEventHandler(
+                    selectedCtrlObj
+                      ? { kind: 'control', controlId: selectedCtrlObj.id }
+                      : { kind: 'form' },
+                    evName
+                  );
+                }}
+                title="Jump to or generate event handler"
+                className="px-1.5 py-0.5 text-[11px] font-mono rounded border outline-none max-w-[110px]"
+                style={{
+                  backgroundColor: 'var(--ide-surface)',
+                  borderColor: 'var(--ide-border)',
+                  color: 'var(--ide-text)',
+                }}
+              >
+                <option value="">(Events)</option>
+                {availableEvents.map((ev) => (
+                  <option key={ev.name} value={ev.name}>
+                    {ev.name}
+                  </option>
+                ))}
+              </select>
 
-            <button
-              onClick={handleAutoImport}
-              title="Auto-fix missing `from vp import ...` statements"
-              className="px-1.5 py-0.5 rounded border text-[11px] flex items-center gap-1 whitespace-nowrap flex-shrink-0 hover:bg-blue-500/10 text-blue-600 dark:text-blue-400"
-              style={{ borderColor: 'var(--ide-border)' }}
-            >
-              <Sparkles className="w-3 h-3 flex-shrink-0" />
-              <span className="hidden 2xl:inline">Fix Imports</span>
-            </button>
-          </div>
-        )}
+              <button
+                onClick={handleAutoImport}
+                title="Auto-fix missing `from vp import ...` statements"
+                className="px-1.5 py-0.5 rounded border text-[11px] flex items-center gap-1 whitespace-nowrap flex-shrink-0 hover:bg-blue-500/10 text-blue-700 dark:text-blue-400"
+                style={{ borderColor: 'var(--ide-border)' }}
+              >
+                <Sparkles className="w-3 h-3 flex-shrink-0" />
+                <span className="hidden 2xl:inline">Fix Imports</span>
+              </button>
+            </>
+          )}
+
+          <button
+            onClick={handleFormatDocument}
+            title="Format Python Document (Shift+Alt+F)"
+            className="px-1.5 py-0.5 rounded border text-[11px] flex items-center gap-1 whitespace-nowrap flex-shrink-0 hover:bg-blue-500/10 text-slate-700 dark:text-slate-200"
+            style={{ borderColor: 'var(--ide-border)' }}
+          >
+            <AlignLeft className="w-3 h-3 flex-shrink-0" />
+            <span className="hidden xl:inline">Format</span>
+          </button>
+        </div>
       </div>
 
       {/* Editor surface */}

@@ -15,7 +15,7 @@ import { getPyodide } from './runtime/pyodideManager';
 import { mountVpApp, VpAppInstance } from './runtime/runtimeEngine.js';
 import vpDebuggerRaw from './runtime/vpDebugger.py?raw';
 import vpSdkRaw from './runtime/vpSdk.py?raw';
-import { saveProjectToSlot } from './store/storageService';
+import { findSavedSlotByName, saveProjectToSlot } from './store/storageService';
 import { useProjectStore } from './store/useProjectStore';
 
 export const App: React.FC = () => {
@@ -141,6 +141,18 @@ export const App: React.FC = () => {
     appInstanceRef.current?.updateBreakpoints(bpMap);
   }, []);
 
+  // Warn before closing/reloading browser tab when there are unsaved changes
+  useEffect(() => {
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (useProjectStore.getState().isDirty) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, []);
+
   // Global IDE keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -156,9 +168,21 @@ export const App: React.FC = () => {
         } else {
           const name = window.prompt('Save project to Browser Storage as:', state.project.name);
           if (name && name.trim()) {
-            const slot = saveProjectToSlot(state.project, null, name.trim());
-            state.markSaved(slot.id, slot.name);
-            state.appendConsole({ level: 'info', text: `Saved slot "${slot.name}".` });
+            const trimmed = name.trim();
+            const existing = findSavedSlotByName(trimmed, null);
+            if (existing) {
+              const ok = window.confirm(
+                `A saved project named "${existing.name}" already exists in Browser Storage.\n\nClick OK to overwrite it, or Cancel to choose a different name.`
+              );
+              if (!ok) return;
+              const slot = saveProjectToSlot(state.project, existing.id, trimmed);
+              state.markSaved(slot.id, slot.name);
+              state.appendConsole({ level: 'info', text: `Overwrote saved slot "${slot.name}".` });
+            } else {
+              const slot = saveProjectToSlot(state.project, null, trimmed);
+              state.markSaved(slot.id, slot.name);
+              state.appendConsole({ level: 'info', text: `Saved slot "${slot.name}".` });
+            }
           }
         }
         return;

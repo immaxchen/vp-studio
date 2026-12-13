@@ -200,6 +200,7 @@ if score > best:
 | `Shift + F5` | Start Debug mode (or **Stop** when running) |
 | `F10` / `F11` / `Shift + F11` | Step Over / Step Into / Step Out (when paused) |
 | `Ctrl + S` | Save to Browser Storage |
+| `Shift + Alt + F` | Format Python Document |
 | `Ctrl + Z` / `Ctrl + Y` | Undo / Redo |
 | `Ctrl + C` / `Ctrl + V` | Copy / Paste selected controls in Designer |
 | `Arrow Keys` / `Shift + Arrow` | Nudge selected controls (grid step / 1px) |

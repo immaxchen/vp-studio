@@ -404,10 +404,10 @@ export const PropertyInspector: React.FC = () => {
                           ev.name
                         )
                       }
-                      className={`px-2 py-1 rounded text-[11px] font-medium flex-shrink-0 ${
+                      className={`px-2 py-1 rounded text-[11px] font-semibold flex-shrink-0 border transition-colors ${
                         isBound
-                          ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 hover:bg-amber-500/25'
-                          : 'bg-blue-600 text-white hover:bg-blue-700'
+                          ? 'bg-amber-100 text-amber-900 border-amber-300 hover:bg-amber-200 dark:bg-amber-500/20 dark:text-amber-300 dark:border-amber-500/40 dark:hover:bg-amber-500/30'
+                          : 'bg-blue-600 text-white border-blue-600 hover:bg-blue-700'
                       }`}
                     >
                       {isBound ? 'Go to Code' : '+ Add'}

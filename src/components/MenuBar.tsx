@@ -24,6 +24,7 @@ import {
 import { useProjectStore } from '../store/useProjectStore';
 import {
   downloadProjectFile,
+  findSavedSlotByName,
   parseProjectFile,
   saveProjectToSlot,
 } from '../store/storageService';
@@ -78,7 +79,19 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onRun, onStop, onDebugAction }
   const handleSaveAs = () => {
     const input = window.prompt('Save project to Browser Storage as:', project.name || 'My Python App');
     if (!input || !input.trim()) return;
-    const slot = saveProjectToSlot(project, null, input.trim());
+    const trimmed = input.trim();
+    const existing = findSavedSlotByName(trimmed, null);
+    if (existing) {
+      const ok = window.confirm(
+        `A saved project named "${existing.name}" already exists in Browser Storage.\n\nClick OK to overwrite it, or Cancel to choose a different name.`
+      );
+      if (!ok) return;
+      const slot = saveProjectToSlot(project, existing.id, trimmed);
+      markSaved(slot.id, slot.name);
+      flashSaved(`Overwrote "${slot.name}"`);
+      return;
+    }
+    const slot = saveProjectToSlot(project, null, trimmed);
     markSaved(slot.id, slot.name);
     flashSaved(`Saved slot "${slot.name}"`);
   };
@@ -86,6 +99,13 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onRun, onStop, onDebugAction }
   const handleImportFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (isDirty) {
+      const ok = window.confirm('You have unsaved changes. Discard them and import this project file?');
+      if (!ok) {
+        e.target.value = '';
+        return;
+      }
+    }
     const reader = new FileReader();
     reader.onload = () => {
       try {
@@ -178,7 +198,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onRun, onStop, onDebugAction }
         <button
           onClick={() => setShowExportModal(true)}
           title="Export Standalone Double-Clickable HTML File"
-          className="px-2 py-1 rounded text-xs flex items-center gap-1 bg-indigo-600/10 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-600/20 font-medium"
+          className="px-2 py-1 rounded text-xs flex items-center gap-1 bg-indigo-100 text-indigo-800 border border-indigo-300 hover:bg-indigo-200 dark:bg-indigo-500/20 dark:text-indigo-200 dark:border-indigo-400/40 dark:hover:bg-indigo-500/30 font-semibold transition-colors"
         >
           <FileCode className="w-3.5 h-3.5" />
           <span className="hidden lg:inline">Export HTML</span>

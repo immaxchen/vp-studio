@@ -1,10 +1,235 @@
 import { CONTROL_REGISTRY, FORM_EVENTS } from '../controls/registry';
 import { useProjectStore } from '../store/useProjectStore';
+import { formatPythonCode } from './pythonFormatter';
 
 const MONACO_CDN_BASE = 'https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs';
 
 let monacoLoadPromise: Promise<any> | null = null;
-let completionRegistered = false;
+let providersRegistered = false;
+
+export interface ExtractedSymbol {
+  name: string;
+  kind: 'variable' | 'function' | 'module';
+  detail: string;
+}
+
+const PYTHON_BUILTINS: Array<{ name: string; detail: string; snippet?: string }> = [
+  { name: 'print', detail: 'print(*objects) — write to Output Console', snippet: 'print(${1})' },
+  { name: 'len', detail: 'len(obj) -> int', snippet: 'len(${1})' },
+  { name: 'range', detail: 'range(stop) or range(start, stop, step)', snippet: 'range(${1})' },
+  { name: 'str', detail: 'str(obj) -> str', snippet: 'str(${1})' },
+  { name: 'int', detail: 'int(x) -> int', snippet: 'int(${1})' },
+  { name: 'float', detail: 'float(x) -> float', snippet: 'float(${1})' },
+  { name: 'round', detail: 'round(number, ndigits=None)', snippet: 'round(${1})' },
+  { name: 'abs', detail: 'abs(x)', snippet: 'abs(${1})' },
+  { name: 'min', detail: 'min(iterable)', snippet: 'min(${1})' },
+  { name: 'max', detail: 'max(iterable)', snippet: 'max(${1})' },
+  { name: 'sum', detail: 'sum(iterable)', snippet: 'sum(${1})' },
+  { name: 'sorted', detail: 'sorted(iterable)', snippet: 'sorted(${1})' },
+  { name: 'enumerate', detail: 'enumerate(iterable)', snippet: 'enumerate(${1})' },
+  { name: 'zip', detail: 'zip(*iterables)', snippet: 'zip(${1})' },
+  { name: 'list', detail: 'list(iterable)' },
+  { name: 'dict', detail: 'dict(**kwargs)' },
+  { name: 'True', detail: 'bool constant' },
+  { name: 'False', detail: 'bool constant' },
+  { name: 'None', detail: 'None constant' },
+];
+
+const IGNORED_WORDS = new Set([
+  'form', 'app', 'alert', 'confirm', 'prompt', 'sleep', 'self', 'cls',
+  'if', 'elif', 'else', 'for', 'while', 'def', 'async', 'await', 'class',
+  'return', 'pass', 'break', 'continue', 'import', 'from', 'as', 'in',
+  'not', 'and', 'or', 'is', 'try', 'except', 'finally', 'with', 'global',
+  'nonlocal', 'lambda', 'yield', 'raise', 'assert', 'del', 'True', 'False', 'None',
+]);
+
+/**
+ * Determines whether the cursor at the end of `linePrefix` is in normal Python code,
+ * inside an f-string `{...}` interpolation, or inside a plain string / comment.
+ */
+export function getLineCursorContext(linePrefix: string): 'code' | 'fstring-expr' | 'string-or-comment' {
+  let i = 0;
+  const len = linePrefix.length;
+  let inQuote: string | null = null;
+  let isFString = false;
+  let braceDepth = 0;
+
+  while (i < len) {
+    const ch = linePrefix[i];
+
+    if (!inQuote) {
+      if (ch === '#') return 'string-or-comment';
+
+      let prefixLen = 0;
+      let nextIsF = false;
+      if (/[fFrRbBuU]/.test(ch)) {
+        const n1 = linePrefix[i + 1] ?? '';
+        const n2 = linePrefix[i + 2] ?? '';
+        if (n1 === '"' || n1 === "'") {
+          prefixLen = 1;
+          nextIsF = ch === 'f' || ch === 'F';
+        } else if (/[fFrRbBuU]/.test(n1) && (n2 === '"' || n2 === "'")) {
+          prefixLen = 2;
+          nextIsF = ch === 'f' || ch === 'F' || n1 === 'f' || n1 === 'F';
+        }
+      }
+
+      const qPos = i + prefixLen;
+      const q = linePrefix[qPos];
+      if (q === '"' || q === "'") {
+        const isTriple = linePrefix[qPos + 1] === q && linePrefix[qPos + 2] === q;
+        inQuote = isTriple ? q.repeat(3) : q;
+        isFString = nextIsF;
+        braceDepth = 0;
+        i = qPos + inQuote.length;
+        continue;
+      }
+      i += 1;
+      continue;
+    }
+
+    // Inside a string literal
+    if (ch === '\\') {
+      i += 2;
+      continue;
+    }
+
+    if (isFString) {
+      if (ch === '{') {
+        if (linePrefix[i + 1] === '{') {
+          i += 2; // escaped {{
+          continue;
+        }
+        braceDepth += 1;
+        i += 1;
+        continue;
+      }
+      if (ch === '}') {
+        if (linePrefix[i + 1] === '}') {
+          i += 2; // escaped }}
+          continue;
+        }
+        braceDepth = Math.max(0, braceDepth - 1);
+        i += 1;
+        continue;
+      }
+    }
+
+    if (braceDepth === 0) {
+      if (inQuote.length === 3 && linePrefix.slice(i, i + 3) === inQuote) {
+        inQuote = null;
+        isFString = false;
+        i += 3;
+        continue;
+      }
+      if (inQuote.length === 1 && ch === inQuote) {
+        inQuote = null;
+        isFString = false;
+        i += 1;
+        continue;
+      }
+    }
+
+    i += 1;
+  }
+
+  if (!inQuote) return 'code';
+  if (isFString && braceDepth > 0) return 'fstring-expr';
+  return 'string-or-comment';
+}
+
+/**
+ * Extracts user-defined functions, parameters, variables, and imported names from Python source.
+ */
+export function extractPythonSymbols(code: string): ExtractedSymbol[] {
+  const map = new Map<string, ExtractedSymbol>();
+  const addSym = (name: string, kind: ExtractedSymbol['kind'], detail: string) => {
+    const clean = name.trim();
+    if (!clean || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(clean) || IGNORED_WORDS.has(clean)) return;
+    // Prefer function definition over variable if both seen
+    const existing = map.get(clean);
+    if (!existing || (existing.kind === 'variable' && kind === 'function')) {
+      map.set(clean, { name: clean, kind, detail });
+    }
+  };
+
+  const lines = code.split('\n');
+  for (const rawLine of lines) {
+    const line = rawLine.replace(/#.*$/, '').trim();
+    if (!line) continue;
+
+    // 1. Function definitions & parameters
+    const defMatch = line.match(/^(?:async\s+)?def\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(([^)]*)\)/);
+    if (defMatch) {
+      const fnName = defMatch[1];
+      const rawParams = defMatch[2].trim();
+      addSym(fnName, 'function', `def ${fnName}(${rawParams})`);
+      if (rawParams) {
+        for (const seg of rawParams.split(',')) {
+          const pName = seg.replace(/^\*+/, '').split('=')[0].split(':')[0].trim();
+          addSym(pName, 'variable', `parameter of ${fnName}()`);
+        }
+      }
+      continue;
+    }
+
+    // 2. global / nonlocal declarations
+    const globalMatch = line.match(/^(?:global|nonlocal)\s+(.+)$/);
+    if (globalMatch) {
+      for (const v of globalMatch[1].split(',')) {
+        addSym(v, 'variable', 'global variable');
+      }
+      continue;
+    }
+
+    // 3. `for x, y in ...:`
+    const forMatch = line.match(/^for\s+(.+?)\s+in\s+/);
+    if (forMatch) {
+      for (const v of forMatch[1].replace(/[()]/g, '').split(',')) {
+        addSym(v, 'variable', 'loop variable');
+      }
+      continue;
+    }
+
+    // 4. `import foo` / `from mod import a, b`
+    const fromImport = line.match(/^from\s+[A-Za-z0-9_.]+\s+import\s+(.+)$/);
+    if (fromImport) {
+      for (const seg of fromImport[1].split(',')) {
+        const parts = seg.trim().split(/\s+as\s+/);
+        addSym(parts[parts.length - 1], 'variable', 'imported symbol');
+      }
+      continue;
+    }
+    const plainImport = line.match(/^import\s+(.+)$/);
+    if (plainImport) {
+      for (const seg of plainImport[1].split(',')) {
+        const parts = seg.trim().split(/\s+as\s+/);
+        addSym(parts[parts.length - 1].split('.')[0], 'module', 'imported module');
+      }
+      continue;
+    }
+
+    // 5. `with ... as var:` or `except ... as err:`
+    const asMatch = line.match(/^(?:with|except)\b.*\bas\s+([A-Za-z_][A-Za-z0-9_]*)\s*:/);
+    if (asMatch) {
+      addSym(asMatch[1], 'variable', 'local variable');
+      continue;
+    }
+
+    // 6. Assignments: `counter = 0`, `W, H = 480, 334`, `counter += 1`, `x: int = 5`
+    const assignMatch = line.match(/^([A-Za-z_][A-Za-z0-9_,\s()]*?)(?:\s*:\s*[A-Za-z0-9_\[\], ]+)?\s*(?:\+|-|\*|\/|\/\/|%)?=(?!=)/);
+    if (assignMatch) {
+      const lhs = assignMatch[1];
+      if (!lhs.includes('.')) {
+        for (const v of lhs.replace(/[()]/g, '').split(',')) {
+          addSym(v, 'variable', 'local variable');
+        }
+      }
+    }
+  }
+
+  return Array.from(map.values());
+}
 
 export function loadMonacoFromCdn(): Promise<any> {
   if ((window as any).monaco) {
@@ -30,7 +255,7 @@ export function loadMonacoFromCdn(): Promise<any> {
           )}`,
       };
       amdRequire(['vs/editor/editor.main'], (monaco: any) => {
-        registerVpIntelliSense(monaco);
+        registerVpProviders(monaco);
         resolve(monaco);
       }, reject);
     };
@@ -41,12 +266,26 @@ export function loadMonacoFromCdn(): Promise<any> {
   return monacoLoadPromise;
 }
 
-function registerVpIntelliSense(monaco: any) {
-  if (completionRegistered) return;
-  completionRegistered = true;
+function registerVpProviders(monaco: any) {
+  if (providersRegistered) return;
+  providersRegistered = true;
 
+  // 1. Format Document Provider (Shift+Alt+F and Context Menu -> Format Document)
+  monaco.languages.registerDocumentFormattingEditProvider('python', {
+    provideDocumentFormattingEdits: (model: any) => {
+      const formatted = formatPythonCode(model.getValue());
+      return [
+        {
+          range: model.getFullModelRange(),
+          text: formatted,
+        },
+      ];
+    },
+  });
+
+  // 2. Pythonic + Local Symbols + F-String IntelliSense Provider
   monaco.languages.registerCompletionItemProvider('python', {
-    triggerCharacters: ['.', '@'],
+    triggerCharacters: ['.', '@', '{'],
     provideCompletionItems: (model: any, position: any) => {
       const linePrefix = model.getValueInRange({
         startLineNumber: position.lineNumber,
@@ -54,6 +293,11 @@ function registerVpIntelliSense(monaco: any) {
         endLineNumber: position.lineNumber,
         endColumn: position.column,
       });
+
+      const ctx = getLineCursorContext(linePrefix);
+      if (ctx === 'string-or-comment') {
+        return { suggestions: [] };
+      }
 
       const word = model.getWordUntilPosition(position);
       const range = {
@@ -67,7 +311,7 @@ function registerVpIntelliSense(monaco: any) {
       const activeForm = state.getActiveForm();
       const suggestions: any[] = [];
 
-      // 1. After `form.<control_name>.`
+      // A. After `form.<control_name>.`
       const ctrlMatch = linePrefix.match(/(?:^|[^A-Za-z0-9_])form\.([a-z][a-z0-9_]*)\.[A-Za-z0-9_]*$/);
       if (ctrlMatch && activeForm) {
         const ctrlName = ctrlMatch[1];
@@ -128,7 +372,7 @@ function registerVpIntelliSense(monaco: any) {
         }
       }
 
-      // 2. After `form.`
+      // B. After `form.`
       if (/(?:^|[^A-Za-z0-9_])form\.[A-Za-z0-9_]*$/.test(linePrefix) && activeForm) {
         for (const ctrl of activeForm.controls) {
           const def = CONTROL_REGISTRY[ctrl.type];
@@ -163,7 +407,7 @@ function registerVpIntelliSense(monaco: any) {
         return { suggestions };
       }
 
-      // 3. After `app.`
+      // C. After `app.`
       if (/(?:^|[^A-Za-z0-9_])app\.[A-Za-z0-9_]*$/.test(linePrefix)) {
         const formNames = state.project.forms.map((f) => `"${f.name}"`).join(' | ');
         suggestions.push(
@@ -196,7 +440,55 @@ function registerVpIntelliSense(monaco: any) {
         return { suggestions };
       }
 
-      // 4. General top-level VP helpers
+      // D. After `<shared_module>.`
+      const modDotMatch = linePrefix.match(/(?:^|[^A-Za-z0-9_])([A-Za-z_][A-Za-z0-9_]*)\.[A-Za-z0-9_]*$/);
+      if (modDotMatch) {
+        const modName = modDotMatch[1];
+        const projMod = state.project.modules.find(
+          (m) => m.name.replace(/\.py$/, '') === modName
+        );
+        if (projMod) {
+          for (const sym of extractPythonSymbols(projMod.code)) {
+            suggestions.push({
+              label: sym.name,
+              kind:
+                sym.kind === 'function'
+                  ? monaco.languages.CompletionItemKind.Function
+                  : monaco.languages.CompletionItemKind.Variable,
+              detail: `${sym.detail} (${projMod.name})`,
+              insertText: sym.kind === 'function' ? `${sym.name}()` : sym.name,
+              range,
+            });
+          }
+          return { suggestions };
+        }
+        // Unknown member access (e.g. `foo.bar`) — let Monaco handle or return empty
+        return { suggestions: [] };
+      }
+
+      // E. Local variables & functions defined in current editor file (highest sort priority!)
+      const fullCode = model.getValue();
+      const localSymbols = extractPythonSymbols(fullCode);
+      const seen = new Set<string>();
+
+      for (const sym of localSymbols) {
+        seen.add(sym.name);
+        suggestions.push({
+          label: sym.name,
+          kind:
+            sym.kind === 'function'
+              ? monaco.languages.CompletionItemKind.Function
+              : sym.kind === 'module'
+                ? monaco.languages.CompletionItemKind.Module
+                : monaco.languages.CompletionItemKind.Variable,
+          detail: sym.detail,
+          insertText: sym.kind === 'function' ? `${sym.name}()` : sym.name,
+          sortText: `0_${sym.name}`,
+          range,
+        });
+      }
+
+      // F. VP Studio helpers
       const helpers = [
         { label: 'form', kind: monaco.languages.CompletionItemKind.Variable, detail: 'Active Form object', insertText: 'form' },
         { label: 'app', kind: monaco.languages.CompletionItemKind.Variable, detail: 'Application & multi-form controller', insertText: 'app' },
@@ -206,6 +498,8 @@ function registerVpIntelliSense(monaco: any) {
         { label: 'sleep', kind: monaco.languages.CompletionItemKind.Function, detail: 'await sleep(seconds) — use inside async def', insertText: 'await sleep(${1:0.5})', snippet: true },
       ];
       for (const h of helpers) {
+        if (seen.has(h.label)) continue;
+        seen.add(h.label);
         suggestions.push({
           label: h.label,
           kind: h.kind,
@@ -214,6 +508,25 @@ function registerVpIntelliSense(monaco: any) {
           insertTextRules: h.snippet
             ? monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet
             : undefined,
+          sortText: `1_${h.label}`,
+          range,
+        });
+      }
+
+      // G. Common Python builtins
+      for (const b of PYTHON_BUILTINS) {
+        if (seen.has(b.name)) continue;
+        suggestions.push({
+          label: b.name,
+          kind: b.snippet
+            ? monaco.languages.CompletionItemKind.Function
+            : monaco.languages.CompletionItemKind.Keyword,
+          detail: b.detail,
+          insertText: b.snippet ?? b.name,
+          insertTextRules: b.snippet
+            ? monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet
+            : undefined,
+          sortText: `2_${b.name}`,
           range,
         });
       }
