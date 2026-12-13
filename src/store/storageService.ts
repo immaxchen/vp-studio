@@ -157,6 +157,18 @@ export function parseProjectFile(jsonText: string): VPProject {
     ? parsed.packages.filter((p: any) => typeof p === 'string' && p.trim() !== '')
     : [];
 
+  const resources = Array.isArray(parsed.resources)
+    ? parsed.resources
+        .filter((r: any) => r && typeof r.name === 'string' && typeof r.dataUrl === 'string')
+        .map((r: any) => ({
+          id: typeof r.id === 'string' && r.id ? r.id : generateId('res'),
+          name: r.name,
+          mimeType: typeof r.mimeType === 'string' ? r.mimeType : 'application/octet-stream',
+          size: typeof r.size === 'number' ? r.size : 0,
+          dataUrl: r.dataUrl,
+        }))
+    : [];
+
   const startupValid = forms.some((f: any) => f.id === parsed.startupFormId);
   return {
     schemaVersion: 1,
@@ -166,6 +178,7 @@ export function parseProjectFile(jsonText: string): VPProject {
     forms,
     modules,
     packages,
+    resources,
     updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : new Date().toISOString(),
   };
 }

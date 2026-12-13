@@ -305,7 +305,111 @@ async function mountVpApp({
   // Map formId -> { formDef, rootEl, titleEl, surfaceEl, controls: Map<ctrlId, ctrlState>, timers: Map<ctrlId, intervalId> }
   const renderedForms = new Map();
   const formByName = new Map();
+  const resourceDataUrlByPath = new Map();
+  const createdBlobUrls = [];
+  const activeAudios = new Set();
   let debugSession = null;
+
+  function inferMime(pathStr) {
+    const ext = String(pathStr || '').split('.').pop().toLowerCase();
+    const map = {
+      png: 'image/png',
+      jpg: 'image/jpeg',
+      jpeg: 'image/jpeg',
+      gif: 'image/gif',
+      svg: 'image/svg+xml',
+      webp: 'image/webp',
+      mp3: 'audio/mpeg',
+      wav: 'audio/wav',
+      ogg: 'audio/ogg',
+      m4a: 'audio/mp4',
+      txt: 'text/plain',
+      csv: 'text/csv',
+      json: 'application/json',
+    };
+    return map[ext] || 'application/octet-stream';
+  }
+
+  function resolveMediaSource(src) {
+    if (!src) return '';
+    const s = String(src).trim();
+    if (!s) return '';
+    if (
+      s.startsWith('http://') ||
+      s.startsWith('https://') ||
+      s.startsWith('data:') ||
+      s.startsWith('blob:')
+    ) {
+      return s;
+    }
+
+    // Check embedded resource map first (zero extra blob allocation)
+    if (resourceDataUrlByPath.has(s)) {
+      return resourceDataUrlByPath.get(s);
+    }
+    const asResPath = `/vp_resources/${s.replace(/^\/+/, '')}`;
+    if (resourceDataUrlByPath.has(asResPath)) {
+      return resourceDataUrlByPath.get(asResPath);
+    }
+
+    // Check Pyodide virtual filesystem (supports /vp_uploads/..., /vp_workspace/..., relative paths)
+    const candidates = s.startsWith('/') ? [s] : [`/vp_workspace/${s}`, `/vp_resources/${s}`, `/vp_uploads/${s}`];
+    for (const candidate of candidates) {
+      try {
+        const bytes = pyodide.FS.readFile(candidate);
+        const blob = new Blob([bytes], { type: inferMime(candidate) });
+        const url = URL.createObjectURL(blob);
+        createdBlobUrls.push(url);
+        return url;
+      } catch {
+        // try next candidate
+      }
+    }
+    return s;
+  }
+
+  // Materialize embedded project resources to /vp_resources/ upfront (before building DOM)
+  const resDir = '/vp_resources';
+  try {
+    pyodide.FS.mkdir(resDir);
+  } catch {
+    // already exists
+  }
+  try {
+    // Clean stale resources from previous runs
+    for (const entry of pyodide.FS.readdir(resDir)) {
+      if (entry !== '.' && entry !== '..') {
+        try { pyodide.FS.unlink(`${resDir}/${entry}`); } catch {}
+      }
+    }
+  } catch {
+    // ignore
+  }
+  for (const res of project.resources || []) {
+    if (!res || !res.name || !res.dataUrl) continue;
+    const safeName = res.name.replace(/[\\/]/g, '_');
+    const resPath = `${resDir}/${safeName}`;
+    resourceDataUrlByPath.set(resPath, res.dataUrl);
+    resourceDataUrlByPath.set(safeName, res.dataUrl);
+    try {
+      const commaIdx = res.dataUrl.indexOf(',');
+      if (commaIdx >= 0) {
+        const meta = res.dataUrl.slice(0, commaIdx);
+        const body = res.dataUrl.slice(commaIdx + 1);
+        let bytes;
+        if (meta.includes(';base64')) {
+          const bin = atob(body);
+          bytes = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        } else {
+          bytes = new TextEncoder().encode(decodeURIComponent(body));
+        }
+        pyodide.FS.writeFile(resPath, bytes);
+      }
+    } catch {
+      // ignore malformed resource dataUrl
+    }
+  }
 
   // Wrapper window chrome
   mountEl.innerHTML = '';
@@ -553,11 +657,13 @@ async function mountVpApp({
         break;
       }
 
-      case 'Image':
-        el.src = props.src || '';
+      case 'Image': {
+        const resolved = resolveMediaSource(props.src);
+        el.src = resolved;
         el.style.objectFit = props.fit || 'contain';
-        el.style.border = props.src ? 'none' : '1px dashed #cbd5e1';
+        el.style.border = resolved ? 'none' : '1px dashed #cbd5e1';
         break;
+      }
 
       case 'Canvas': {
         const w = Number(props.width ?? def.width) || 320;
@@ -1078,6 +1184,16 @@ async function mountVpApp({
           ctx.textAlign = align || 'left';
           ctx.textBaseline = 'top';
           ctx.fillText(String(text), x, y);
+        } else if (method === 'image') {
+          const [x, y, w, h, src] = args;
+          const resolved = resolveMediaSource(src);
+          if (resolved) {
+            const img = new window.Image();
+            img.onload = () => {
+              if (!destroyed) ctx.drawImage(img, x, y, w, h);
+            };
+            img.src = resolved;
+          }
         }
         return;
       }
@@ -1089,6 +1205,20 @@ async function mountVpApp({
           synth.playTone(synth.noteToFreq(args[0]), args[1], args[2], 'triangle');
         } else if (method === 'play_effect') {
           synth.playEffect(args[0], args[1]);
+        } else if (method === 'play_audio') {
+          const resolved = resolveMediaSource(args[0]);
+          if (resolved) {
+            const audio = new window.Audio(resolved);
+            audio.volume = Math.max(0, Math.min(1, Number(args[1] ?? 0.5)));
+            activeAudios.add(audio);
+            audio.onended = () => activeAudios.delete(audio);
+            audio.play().catch(() => activeAudios.delete(audio));
+          }
+        } else if (method === 'stop_audio') {
+          for (const audio of activeAudios) {
+            try { audio.pause(); audio.currentTime = 0; } catch {}
+          }
+          activeAudios.clear();
         }
       }
     },
@@ -1356,6 +1486,14 @@ exec(_compiled, _form_ns)
     for (const fState of renderedForms.values()) {
       stopFormTimers(fState);
     }
+    for (const audio of activeAudios) {
+      try { audio.pause(); } catch {}
+    }
+    activeAudios.clear();
+    for (const url of createdBlobUrls) {
+      try { URL.revokeObjectURL(url); } catch {}
+    }
+    createdBlobUrls.length = 0;
     if (debugSession) {
       try {
         debugSession.resume('stop');

@@ -478,9 +478,9 @@ export const CONTROL_REGISTRY: Record<ControlType, ControlTypeDef> = {
       visible: true,
     },
     defaultEvent: 'on_click',
-    description: 'Displays an image from a URL or uploaded local file.',
+    description: 'Displays an image from a Resource, uploaded file, virtual disk path, or URL.',
     properties: [
-      { key: 'src', label: 'src', category: 'Appearance', kind: 'image', description: 'Image URL or embedded data URI.', pythonType: 'str' },
+      { key: 'src', label: 'src', category: 'Appearance', kind: 'image', description: 'Resource path (/vp_resources/...), virtual disk path, URL, or embedded image.', pythonType: 'str' },
       { key: 'fit', label: 'fit', category: 'Appearance', kind: 'select', options: ['contain', 'cover', 'fill'], description: 'How the image scales inside the frame.', pythonType: 'str' },
       { key: 'visible', label: 'visible', category: 'Behavior', kind: 'boolean', description: 'Whether the image is visible.', pythonType: 'bool' },
     ],
@@ -520,6 +520,7 @@ export const CONTROL_REGISTRY: Record<ControlType, ControlTypeDef> = {
       { name: 'circle', signature: 'circle(x, y, r, fill="#facc15", stroke=None, line_width=2)', description: 'Draw a circle centered at (x, y).' },
       { name: 'line', signature: 'line(x1, y1, x2, y2, color="#ffffff", width=2)', description: 'Draw a smooth round-capped line segment.' },
       { name: 'text', signature: 'text(x, y, text, color="#ffffff", size=16, align="left")', description: 'Draw text on the canvas.' },
+      { name: 'image', signature: 'image(x, y, w, h, src)', description: 'Draw an image from resources.path(...), uploaded file, virtual disk, or URL.' },
       { name: 'to_bytes', signature: 'to_bytes() -> bytes', description: 'Export the canvas image as PNG bytes (great with download_file!).' },
     ],
   },
@@ -689,6 +690,8 @@ export const CONTROL_REGISTRY: Record<ControlType, ControlTypeDef> = {
       { name: 'play_beep', signature: 'play_beep(freq=440, duration_ms=150)', description: 'Play a tone at given frequency (Hz).' },
       { name: 'play_note', signature: 'play_note(note="C4", duration_ms=200)', description: 'Play a musical note like "C4", "E4", "G4", "C5".' },
       { name: 'play_effect', signature: 'play_effect(name="coin")', description: 'Play built-in sound effect: "click", "coin", "win", "lose".' },
+      { name: 'play_audio', signature: 'play_audio(source)', description: 'Play an audio file from resources.path(...), uploaded file, virtual disk, or URL.' },
+      { name: 'stop_audio', signature: 'stop_audio()', description: 'Stop any currently playing audio files.' },
     ],
   },
 

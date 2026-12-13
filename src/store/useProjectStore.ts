@@ -7,6 +7,7 @@ import {
   DebugPauseState,
   FormDef,
   ModuleDef,
+  ResourceDef,
   VPProject,
 } from '../types/project';
 import {
@@ -53,6 +54,7 @@ export function createBlankProject(name = 'Untitled Project'): VPProject {
     ],
     modules: [],
     packages: [],
+    resources: [],
     updatedAt: new Date().toISOString(),
   };
 }
@@ -94,6 +96,8 @@ interface ProjectStoreState {
   showExportModal: boolean;
   showHelpModal: boolean;
   showPackageModal: boolean;
+  showResourceModal: boolean;
+  selectedResourceId: string | null;
 
   // Helpers
   getActiveForm: () => FormDef | null;
@@ -132,7 +136,13 @@ interface ProjectStoreState {
 
   // Package dependencies
   setProjectPackages: (packages: string[]) => void;
+  removeProjectPackage: (pkgName: string) => void;
   setPackageLoadStatus: (status: { loading: string[]; loaded: string[]; error: string | null }) => void;
+
+  // Embedded project resources
+  addResource: (resource: Omit<ResourceDef, 'id'>) => ResourceDef;
+  renameResource: (resourceId: string, newName: string) => void;
+  deleteResource: (resourceId: string) => void;
 
   // Control operations
   addControl: (type: ControlType, name: string, x: number, y: number, initialCaption?: string) => void;
@@ -164,6 +174,7 @@ interface ProjectStoreState {
   setShowExportModal: (v: boolean) => void;
   setShowHelpModal: (v: boolean) => void;
   setShowPackageModal: (v: boolean) => void;
+  setShowResourceModal: (v: boolean, focusResourceId?: string | null) => void;
 
   // Runtime & Debug
   setPyodideStatus: (status: 'idle' | 'loading' | 'ready' | 'error', error?: string | null) => void;
@@ -213,6 +224,8 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
   showExportModal: false,
   showHelpModal: false,
   showPackageModal: false,
+  showResourceModal: false,
+  selectedResourceId: null,
 
   getActiveForm: () => {
     const { project, activeDocument } = get();
@@ -483,7 +496,77 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
     }));
   },
 
+  removeProjectPackage: (pkgName) => {
+    get().pushHistory();
+    set((s) => ({
+      project: {
+        ...s.project,
+        packages: (s.project.packages ?? []).filter((p) => p !== pkgName),
+        updatedAt: new Date().toISOString(),
+      },
+      isDirty: true,
+    }));
+  },
+
   setPackageLoadStatus: (packageLoadStatus) => set({ packageLoadStatus }),
+
+  addResource: (resource) => {
+    get().pushHistory();
+    const existing = get().project.resources ?? [];
+    const existingNames = new Set(existing.map((r) => r.name));
+    let finalName = resource.name.trim() || 'resource.bin';
+    if (existingNames.has(finalName)) {
+      const dot = finalName.lastIndexOf('.');
+      const stem = dot > 0 ? finalName.slice(0, dot) : finalName;
+      const ext = dot > 0 ? finalName.slice(dot) : '';
+      let n = 2;
+      while (existingNames.has(`${stem}_${n}${ext}`)) n++;
+      finalName = `${stem}_${n}${ext}`;
+    }
+    const created: ResourceDef = {
+      ...resource,
+      id: generateId('res'),
+      name: finalName,
+    };
+    set((s) => ({
+      project: {
+        ...s.project,
+        resources: [...(s.project.resources ?? []), created],
+        updatedAt: new Date().toISOString(),
+      },
+      isDirty: true,
+    }));
+    return created;
+  },
+
+  renameResource: (resourceId, newName) => {
+    const trimmed = newName.trim();
+    if (!trimmed) return;
+    get().pushHistory();
+    set((s) => ({
+      project: {
+        ...s.project,
+        resources: (s.project.resources ?? []).map((r) =>
+          r.id === resourceId ? { ...r, name: trimmed } : r
+        ),
+        updatedAt: new Date().toISOString(),
+      },
+      isDirty: true,
+    }));
+  },
+
+  deleteResource: (resourceId) => {
+    get().pushHistory();
+    set((s) => ({
+      project: {
+        ...s.project,
+        resources: (s.project.resources ?? []).filter((r) => r.id !== resourceId),
+        updatedAt: new Date().toISOString(),
+      },
+      selectedResourceId: s.selectedResourceId === resourceId ? null : s.selectedResourceId,
+      isDirty: true,
+    }));
+  },
 
   addControl: (type, name, x, y, initialCaption) => {
     const activeForm = get().getActiveForm();
@@ -787,6 +870,8 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
   setShowExportModal: (v) => set({ showExportModal: v }),
   setShowHelpModal: (v) => set({ showHelpModal: v }),
   setShowPackageModal: (v) => set({ showPackageModal: v }),
+  setShowResourceModal: (v, focusResourceId = null) =>
+    set({ showResourceModal: v, selectedResourceId: v ? focusResourceId : null }),
 
   setPyodideStatus: (status, error = null) => set({ pyodideStatus: status, pyodideError: error }),
   setRunState: (isRunning, isDebugging = false) =>

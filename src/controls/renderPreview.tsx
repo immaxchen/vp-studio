@@ -1,10 +1,21 @@
 import React from 'react';
+import { useProjectStore } from '../store/useProjectStore';
 import { ControlDef } from '../types/project';
 
 const PREVIEW_PALETTE = ['#2563eb', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4'];
 
 export const ControlDesignPreview: React.FC<{ control: ControlDef }> = ({ control }) => {
   const { type, props, width, height } = control;
+  const projectResources = useProjectStore((s) => s.project.resources ?? []);
+
+  const resolvePreviewImageSrc = (raw: string): string => {
+    if (!raw) return '';
+    const s = String(raw).trim();
+    if (s.startsWith('http://') || s.startsWith('https://') || s.startsWith('data:')) return s;
+    const stripped = s.replace(/^\/vp_resources\//, '');
+    const match = projectResources.find((r) => r.name === stripped || r.name === s);
+    return match ? match.dataUrl : '';
+  };
 
   switch (type) {
     case 'Button':
@@ -204,10 +215,11 @@ export const ControlDesignPreview: React.FC<{ control: ControlDef }> = ({ contro
         </div>
       );
 
-    case 'Image':
-      return props.src ? (
+    case 'Image': {
+      const resolvedSrc = resolvePreviewImageSrc(props.src);
+      return resolvedSrc ? (
         <img
-          src={props.src}
+          src={resolvedSrc}
           alt={control.name}
           className="w-full h-full pointer-events-none select-none"
           style={{ objectFit: props.fit || 'contain' }}
@@ -218,6 +230,7 @@ export const ControlDesignPreview: React.FC<{ control: ControlDef }> = ({ contro
           <span className="text-[10px] opacity-75">{control.name}</span>
         </div>
       );
+    }
 
     case 'Canvas':
       return (

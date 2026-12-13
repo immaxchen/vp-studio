@@ -15,6 +15,7 @@ import { validatePythonIdentifier } from '../utils/codeGen';
 
 export const PropertyInspector: React.FC = () => {
   const activeForm = useProjectStore((s) => s.getActiveForm());
+  const projectResources = useProjectStore((s) => s.project.resources ?? []);
   const selectedControlIds = useProjectStore((s) => s.selectedControlIds);
   const setSelectedControlIds = useProjectStore((s) => s.setSelectedControlIds);
   const updateFormProps = useProjectStore((s) => s.updateFormProps);
@@ -181,26 +182,54 @@ export const PropertyInspector: React.FC = () => {
           />
         );
 
-      case 'image':
+      case 'image': {
+        const imageResources = projectResources.filter(
+          (r) => r.mimeType.startsWith('image/') || /\.(png|jpe?g|gif|svg|webp)$/i.test(r.name)
+        );
         return (
-          <div className="space-y-1">
+          <div className="space-y-1.5">
             <input
               type="text"
               value={typeof value === 'string' && value.startsWith('data:') ? '[Embedded Image]' : value ?? ''}
               onChange={(e) => onChange(e.target.value)}
-              placeholder="Image URL or upload..."
-              className="w-full px-1.5 py-0.5 text-xs rounded border outline-none"
+              placeholder="URL, /vp_resources/..., or upload"
+              className="w-full px-1.5 py-0.5 text-xs font-mono rounded border outline-none"
               style={{
                 backgroundColor: 'var(--ide-surface)',
                 borderColor: 'var(--ide-border)',
                 color: 'var(--ide-text)',
               }}
             />
+            {imageResources.length > 0 && (
+              <select
+                value={
+                  typeof value === 'string' && value.startsWith('/vp_resources/')
+                    ? value
+                    : ''
+                }
+                onChange={(e) => {
+                  if (e.target.value) onChange(e.target.value);
+                }}
+                className="w-full px-1.5 py-0.5 text-[11px] font-mono rounded border outline-none"
+                style={{
+                  backgroundColor: 'var(--ide-surface)',
+                  borderColor: 'var(--ide-border)',
+                  color: 'var(--ide-text)',
+                }}
+              >
+                <option value="">Pick from Resources...</option>
+                {imageResources.map((r) => (
+                  <option key={r.id} value={`/vp_resources/${r.name}`}>
+                    {r.name}
+                  </option>
+                ))}
+              </select>
+            )}
             <label className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] rounded border cursor-pointer hover:bg-blue-500/10"
               style={{ borderColor: 'var(--ide-border)' }}
             >
               <Upload className="w-3 h-3" />
-              <span>Upload Image</span>
+              <span>Upload from PC</span>
               <input
                 type="file"
                 accept="image/*"
@@ -218,6 +247,7 @@ export const PropertyInspector: React.FC = () => {
             </label>
           </div>
         );
+      }
 
       case 'json':
         return (

@@ -23,7 +23,7 @@ describe('Standalone HTML Exporter & Project Serialization', () => {
   });
 
   it('round-trips all .vpproj starter templates cleanly through .vpproj JSON parser', () => {
-    expect(STARTER_TEMPLATES.length).toBeGreaterThanOrEqual(7);
+    expect(STARTER_TEMPLATES.length).toBeGreaterThanOrEqual(9);
     for (const tpl of STARTER_TEMPLATES) {
       const proj = tpl.build();
       const reparsed = parseProjectFile(JSON.stringify(proj));
@@ -31,6 +31,7 @@ describe('Standalone HTML Exporter & Project Serialization', () => {
       expect(reparsed.forms.length).toBe(proj.forms.length);
       expect(reparsed.modules.length).toBe(proj.modules.length);
       expect(reparsed.packages ?? []).toEqual(proj.packages ?? []);
+      expect((reparsed.resources ?? []).length).toEqual((proj.resources ?? []).length);
     }
   });
 });

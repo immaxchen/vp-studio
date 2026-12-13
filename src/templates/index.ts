@@ -9,6 +9,7 @@ import miniPaintRaw from './projects/mini_paint.vpproj?raw';
 import multiFormQuizRaw from './projects/multi_form_quiz.vpproj?raw';
 import pocketMoneyRaw from './projects/pocket_money_tracker.vpproj?raw';
 import todoListRaw from './projects/todo_list.vpproj?raw';
+import virtualPetRaw from './projects/virtual_pet_diary.vpproj?raw';
 
 export interface TemplateEntry {
   id: string;
@@ -75,6 +76,14 @@ export const STARTER_TEMPLATES: TemplateEntry[] = [
     badge: 'Paint + PNG',
     accent: '#ec4899',
     build: () => parseProjectFile(miniPaintRaw),
+  },
+  {
+    id: 'virtual_pet',
+    title: 'Virtual Pet & Diary',
+    subtitle: 'Embedded Resources, dynamic Image swap, Panel, GroupBox, TextArea & Storage.',
+    badge: 'Resources',
+    accent: '#e11d48',
+    build: () => parseProjectFile(virtualPetRaw),
   },
   {
     id: 'csv_pandas',

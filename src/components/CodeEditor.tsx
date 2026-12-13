@@ -197,6 +197,7 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({ onBreakpointsChanged }) 
     if (activeDocument.kind !== 'form' || !activeForm) return;
     const needed = ['form'];
     if (/\bapp\./.test(activeForm.code)) needed.push('app');
+    if (/\bresources\./.test(activeForm.code)) needed.push('resources');
     if (/\balert\s*\(/.test(activeForm.code)) needed.push('alert');
     if (/\bconfirm\s*\(/.test(activeForm.code)) needed.push('confirm');
     if (/\bprompt\s*\(/.test(activeForm.code)) needed.push('prompt');

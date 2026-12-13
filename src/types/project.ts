@@ -54,6 +54,14 @@ export interface ModuleDef {
   code: string;
 }
 
+export interface ResourceDef {
+  id: string;
+  name: string; // e.g. "cat_happy.svg"
+  mimeType: string; // e.g. "image/svg+xml", "audio/mpeg", "text/plain"
+  size: number; // original byte size
+  dataUrl: string; // data:<mime>;base64,...
+}
+
 export interface VPProject {
   schemaVersion: 1;
   id: string;
@@ -62,6 +70,7 @@ export interface VPProject {
   forms: FormDef[];
   modules: ModuleDef[];
   packages?: string[];
+  resources?: ResourceDef[];
   updatedAt: string;
 }
 

@@ -316,6 +316,13 @@ class CanvasControlProxy(ControlProxy):
                 json.dumps([x, y, str(text), color, size, align]),
             )
 
+    def image(self, x, y, w, h, src):
+        if _bridge is not None:
+            _bridge.callControlMethod(
+                self._form_id, self._id, "image",
+                json.dumps([x, y, w, h, str(src)]),
+            )
+
     def to_bytes(self):
         if _bridge is None:
             return b""
@@ -353,6 +360,20 @@ class SoundControlProxy(ControlProxy):
             _bridge.callControlMethod(
                 self._form_id, self._id, "play_effect",
                 json.dumps([str(name), self._props.get("volume", 0.5)]),
+            )
+
+    def play_audio(self, source):
+        if _bridge is not None:
+            _bridge.callControlMethod(
+                self._form_id, self._id, "play_audio",
+                json.dumps([str(source), self._props.get("volume", 0.5)]),
+            )
+
+    def stop_audio(self):
+        if _bridge is not None:
+            _bridge.callControlMethod(
+                self._form_id, self._id, "stop_audio",
+                "[]",
             )
 
 
@@ -549,6 +570,40 @@ class AppProxy:
 
 
 app = AppProxy()
+
+
+class ResourcesProxy:
+    """Access embedded project resources mounted on virtual disk at /vp_resources/."""
+
+    _DIR = "/vp_resources"
+
+    def names(self):
+        if not os.path.isdir(self._DIR):
+            return []
+        return sorted(os.listdir(self._DIR))
+
+    def exists(self, name):
+        return os.path.isfile(os.path.join(self._DIR, str(name)))
+
+    def path(self, name):
+        full = os.path.join(self._DIR, str(name))
+        if not os.path.isfile(full):
+            available = ", ".join(self.names()) or "(none)"
+            raise FileNotFoundError(
+                f"Resource '{name}' not found. Available resources: {available}"
+            )
+        return full
+
+    def text(self, name, encoding="utf-8"):
+        with open(self.path(name), "r", encoding=encoding, errors="replace") as fp:
+            return fp.read()
+
+    def bytes(self, name):
+        with open(self.path(name), "rb") as fp:
+            return fp.read()
+
+
+resources = ResourcesProxy()
 
 
 def _register_form(form_json):

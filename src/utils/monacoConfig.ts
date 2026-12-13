@@ -459,6 +459,60 @@ function registerVpProviders(monaco: any) {
         return { suggestions };
       }
 
+      // C2. After `resources.`
+      if (/(?:^|[^A-Za-z0-9_])resources\.[A-Za-z0-9_]*$/.test(linePrefix)) {
+        const resNames = (state.project.resources ?? []).map((r) => `"${r.name}"`);
+        const firstRes = (state.project.resources ?? [])[0]?.name ?? 'image.png';
+        const availDoc = resNames.length > 0 ? `Available: ${resNames.join(', ')}` : 'Add files under Project Explorer -> Resources.';
+        suggestions.push(
+          {
+            label: 'path',
+            kind: monaco.languages.CompletionItemKind.Method,
+            detail: 'path(name) -> str',
+            documentation: `Virtual disk path (/vp_resources/<name>) usable with Image.src, Sound.play_audio, Canvas.image, open(), and pandas. ${availDoc}`,
+            insertText: `path("\${1:${firstRes}}")`,
+            insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
+            range,
+          },
+          {
+            label: 'text',
+            kind: monaco.languages.CompletionItemKind.Method,
+            detail: 'text(name) -> str',
+            documentation: `Read an embedded text resource as a string. ${availDoc}`,
+            insertText: `text("\${1:${firstRes}}")`,
+            insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
+            range,
+          },
+          {
+            label: 'bytes',
+            kind: monaco.languages.CompletionItemKind.Method,
+            detail: 'bytes(name) -> bytes',
+            documentation: `Read an embedded resource as raw bytes. ${availDoc}`,
+            insertText: `bytes("\${1:${firstRes}}")`,
+            insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
+            range,
+          },
+          {
+            label: 'exists',
+            kind: monaco.languages.CompletionItemKind.Method,
+            detail: 'exists(name) -> bool',
+            documentation: 'Return True if the named resource exists in this project.',
+            insertText: `exists("\${1:${firstRes}}")`,
+            insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
+            range,
+          },
+          {
+            label: 'names',
+            kind: monaco.languages.CompletionItemKind.Method,
+            detail: 'names() -> list[str]',
+            documentation: 'Return a list of all embedded resource filenames.',
+            insertText: 'names()',
+            range,
+          }
+        );
+        return { suggestions };
+      }
+
       // D0. After `import ` or `from ` -> suggest installed project packages, shared modules, and stdlib
       if (/^\s*(?:import|from)\s+[A-Za-z0-9_]*$/.test(linePrefix)) {
         const pkgImports = new Map<string, string>();
@@ -571,6 +625,7 @@ function registerVpProviders(monaco: any) {
       const helpers = [
         { label: 'form', kind: monaco.languages.CompletionItemKind.Variable, detail: 'Active Form object', insertText: 'form' },
         { label: 'app', kind: monaco.languages.CompletionItemKind.Variable, detail: 'Application & multi-form controller', insertText: 'app' },
+        { label: 'resources', kind: monaco.languages.CompletionItemKind.Variable, detail: 'Embedded project resources (resources.path, .text, .bytes)', insertText: 'resources' },
         { label: 'alert', kind: monaco.languages.CompletionItemKind.Function, detail: 'alert(message)', insertText: 'alert("${1:Hello!}")', snippet: true },
         { label: 'confirm', kind: monaco.languages.CompletionItemKind.Function, detail: 'confirm(message) -> bool', insertText: 'confirm("${1:Are you sure?}")', snippet: true },
         { label: 'prompt', kind: monaco.languages.CompletionItemKind.Function, detail: 'prompt(message, default="") -> str | None', insertText: 'prompt("${1:Enter value:}")', snippet: true },

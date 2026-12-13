@@ -9,6 +9,7 @@ import { NameControlModal } from './components/NameControlModal';
 import { PackageManagerModal } from './components/PackageManagerModal';
 import { ProjectExplorer } from './components/ProjectExplorer';
 import { PropertyInspector } from './components/PropertyInspector';
+import { ResourceManagerModal } from './components/ResourceManagerModal';
 import { RunPreviewModal } from './components/RunPreviewModal';
 import { StartModal } from './components/StartModal';
 import { Toolbox } from './components/Toolbox';
@@ -408,6 +409,7 @@ export const App: React.FC = () => {
       <StartModal />
       <ExportHtmlModal />
       <PackageManagerModal />
+      <ResourceManagerModal />
       <HelpModal />
     </div>
   );
