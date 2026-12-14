@@ -112,7 +112,7 @@ export const StorageUsageBar: React.FC<StorageUsageBarProps> = ({
           <div
             title={`Project Resources: ${formatByteSize(resourcesBytes)}`}
             className={`h-full transition-all duration-300 ${
-              isFull ? 'bg-red-500' : 'bg-blue-500'
+              isFull ? 'bg-red-600' : 'bg-rose-500'
             }`}
             style={{ width: `${Math.max(resPct, 0.8)}%` }}
           />
@@ -143,7 +143,7 @@ export const StorageUsageBar: React.FC<StorageUsageBarProps> = ({
       {/* Color-coded Legend */}
       <div className="flex items-center flex-wrap gap-x-4 gap-y-1 text-[11px]" style={{ color: 'var(--ide-text-muted)' }}>
         <span className="inline-flex items-center gap-1.5">
-          <span className={`w-2 h-2 rounded-full ${isFull ? 'bg-red-500' : 'bg-blue-500'}`} />
+          <span className={`w-2 h-2 rounded-full ${isFull ? 'bg-red-600' : 'bg-rose-500'}`} />
           <span>Resources: {formatByteSize(resourcesBytes)}</span>
         </span>
         {otherSlotsBytes > 0 && (

@@ -146,6 +146,8 @@ class _AsyncDebugTransformer(ast.NodeTransformer):
         self.file_name = file_name
         self.async_fn_names = async_fn_names
         self._current_fn = "<module>"
+        self._in_async_fn = False
+        self._in_class = False
 
     def _make_step_stmt(self, lineno):
         return ast.Expr(
@@ -181,8 +183,11 @@ class _AsyncDebugTransformer(ast.NodeTransformer):
                 out.extend(visited)
                 continue
             lineno = getattr(stmt, "lineno", 1)
-            # Don't insert step right before inner def/class declarations
-            if not isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            # Only inject `await __vp_dbg__.step(...)` inside async functions (never at module top-level,
+            # inside sync functions, lambdas, or class bodies), and skip nested def/class declarations.
+            if self._in_async_fn and not isinstance(
+                stmt, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+            ):
                 out.append(self._make_step_stmt(lineno))
             out.append(visited)
         return out
@@ -230,14 +235,32 @@ class _AsyncDebugTransformer(ast.NodeTransformer):
             ),
         ]
 
+    def visit_ClassDef(self, node):
+        prev_async = self._in_async_fn
+        prev_class = self._in_class
+        self._in_async_fn = False
+        self._in_class = True
+        self.generic_visit(node)
+        self._in_async_fn = prev_async
+        self._in_class = prev_class
+        return node
+
     def visit_FunctionDef(self, node):
-        if node.name not in self.async_fn_names:
+        if self._in_class or node.name not in self.async_fn_names:
+            prev_async = self._in_async_fn
+            self._in_async_fn = False
+            node.decorator_list = [self.visit(d) for d in node.decorator_list]
+            node.body = [self.visit(s) for s in node.body]
+            self._in_async_fn = prev_async
             return node
         prev_fn = self._current_fn
+        prev_async = self._in_async_fn
         self._current_fn = node.name
+        self._in_async_fn = True
         new_body = self._instrument_block(node.body)
         wrapped_body = self._wrap_body_with_frame(node.name, node.lineno, new_body)
         self._current_fn = prev_fn
+        self._in_async_fn = prev_async
 
         new_node = ast.AsyncFunctionDef(
             name=node.name,
@@ -251,12 +274,22 @@ class _AsyncDebugTransformer(ast.NodeTransformer):
 
     def visit_AsyncFunctionDef(self, node):
         prev_fn = self._current_fn
+        prev_async = self._in_async_fn
         self._current_fn = node.name
+        self._in_async_fn = True
         new_body = self._instrument_block(node.body)
         wrapped_body = self._wrap_body_with_frame(node.name, node.lineno, new_body)
         self._current_fn = prev_fn
+        self._in_async_fn = prev_async
         node.body = wrapped_body
         node.decorator_list = [self.visit(d) for d in node.decorator_list]
+        return node
+
+    def visit_Lambda(self, node):
+        prev_async = self._in_async_fn
+        self._in_async_fn = False
+        self.generic_visit(node)
+        self._in_async_fn = prev_async
         return node
 
     def visit_If(self, node):
@@ -296,7 +329,11 @@ class _AsyncDebugTransformer(ast.NodeTransformer):
 
     def visit_Call(self, node):
         self.generic_visit(node)
-        if isinstance(node.func, ast.Name) and node.func.id in self.async_fn_names:
+        if (
+            self._in_async_fn
+            and isinstance(node.func, ast.Name)
+            and node.func.id in self.async_fn_names
+        ):
             return ast.copy_location(ast.Await(value=node), node)
         return node
 
