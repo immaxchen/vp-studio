@@ -23,12 +23,13 @@ import { CONTROL_REGISTRY } from '../controls/registry';
 import { useProjectStore } from '../store/useProjectStore';
 import { ControlDef, FormDef } from '../types/project';
 import { validateModuleName, validatePythonIdentifier } from '../utils/codeGen';
-import { formatByteSize } from './ResourceManagerModal';
+import { calculateStorageBreakdown, formatByteSize } from '../utils/storageQuota';
 
 type SectionKey = 'forms' | 'modules' | 'packages' | 'resources';
 
 export const ProjectExplorer: React.FC = () => {
   const project = useProjectStore((s) => s.project);
+  const currentSlotId = useProjectStore((s) => s.currentSlotId);
   const activeDocument = useProjectStore((s) => s.activeDocument);
   const selectedControlIds = useProjectStore((s) => s.selectedControlIds);
   const setActiveDocument = useProjectStore((s) => s.setActiveDocument);
@@ -152,6 +153,7 @@ export const ProjectExplorer: React.FC = () => {
   const packages = project.packages ?? [];
   const resources = project.resources ?? [];
   const totalResBytes = resources.reduce((acc, r) => acc + (r.size || 0), 0);
+  const storageBreakdown = calculateStorageBreakdown(project, currentSlotId);
 
   const renderControlNodes = (form: FormDef, isFormActive: boolean, parentId: string | null, depth: number): React.ReactNode => {
     const children = form.controls.filter((c) => (c.parentId ?? null) === parentId);
@@ -549,7 +551,22 @@ export const ProjectExplorer: React.FC = () => {
             onToggle={() => toggleSection('resources')}
             icon={<Paperclip className="w-3.5 h-3.5 text-rose-500" />}
             label={`Resources (${resources.length})`}
-            extra={resources.length > 0 ? formatByteSize(totalResBytes) : undefined}
+            extra={
+              storageBreakdown.isFull
+                ? 'FULL'
+                : storageBreakdown.usedPercent >= 70
+                  ? `${Math.round(storageBreakdown.usedPercent)}%`
+                  : resources.length > 0
+                    ? formatByteSize(totalResBytes)
+                    : undefined
+            }
+            extraTone={
+              storageBreakdown.isFull
+                ? 'danger'
+                : storageBreakdown.usedPercent >= 70
+                  ? 'warning'
+                  : 'default'
+            }
           />
           {!collapsedSections.resources && (
             <div className="pl-2 space-y-0.5 mt-0.5">
@@ -615,7 +632,8 @@ const SectionHeader: React.FC<{
   icon: React.ReactNode;
   label: string;
   extra?: string;
-}> = ({ collapsed, onToggle, icon, label, extra }) => (
+  extraTone?: 'default' | 'warning' | 'danger';
+}> = ({ collapsed, onToggle, icon, label, extra, extraTone = 'default' }) => (
   <button
     onClick={onToggle}
     className="w-full flex items-center justify-between px-1 py-0.5 rounded font-semibold text-[11px] hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
@@ -626,6 +644,18 @@ const SectionHeader: React.FC<{
       {icon}
       <span>{label}</span>
     </span>
-    {extra && <span className="text-[10px] font-normal opacity-75">{extra}</span>}
+    {extra && (
+      <span
+        className={
+          extraTone === 'danger'
+            ? 'text-[9px] font-bold px-1.5 py-0.2 rounded-full bg-red-500 text-white'
+            : extraTone === 'warning'
+              ? 'text-[9px] font-bold px-1.5 py-0.2 rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300'
+              : 'text-[10px] font-normal opacity-75'
+        }
+      >
+        {extra}
+      </span>
+    )}
   </button>
 );

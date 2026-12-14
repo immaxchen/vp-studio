@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Zap,
   Sliders,
@@ -7,17 +7,37 @@ import {
   ArrowDownToLine,
   Upload,
   CheckCircle2,
+  AlertTriangle,
+  Ban,
+  Loader2,
+  X,
 } from 'lucide-react';
 import { CONTROL_REGISTRY, FORM_EVENTS } from '../controls/registry';
 import { useProjectStore } from '../store/useProjectStore';
 import { PropertySchema } from '../types/project';
 import { validatePythonIdentifier } from '../utils/codeGen';
+import {
+  computeSavingsStats,
+  inspectAndPrepareMediaUpload,
+  OptimizationCandidate,
+} from '../utils/mediaOptimizer';
+import {
+  calculateStorageBreakdown,
+  canFitInStorage,
+  estimateDataUrlDecodedBytes,
+  estimateDataUrlStorageBytes,
+  formatByteSize,
+} from '../utils/storageQuota';
+import { MediaOptimizeModal } from './MediaOptimizeModal';
 
 export const PropertyInspector: React.FC = () => {
+  const project = useProjectStore((s) => s.project);
+  const currentSlotId = useProjectStore((s) => s.currentSlotId);
   const activeForm = useProjectStore((s) => s.getActiveForm());
-  const projectResources = useProjectStore((s) => s.project.resources ?? []);
+  const projectResources = project.resources ?? [];
   const selectedControlIds = useProjectStore((s) => s.selectedControlIds);
   const setSelectedControlIds = useProjectStore((s) => s.setSelectedControlIds);
+  const setShowResourceModal = useProjectStore((s) => s.setShowResourceModal);
   const updateFormProps = useProjectStore((s) => s.updateFormProps);
   const updateControl = useProjectStore((s) => s.updateControl);
   const updateControlProp = useProjectStore((s) => s.updateControlProp);
@@ -43,12 +63,29 @@ export const PropertyInspector: React.FC = () => {
   const [nameDraft, setNameDraft] = useState('');
   const [nameError, setNameError] = useState<string | null>(null);
   const [renameToast, setRenameToast] = useState<string | null>(null);
+  const [mediaNotice, setMediaNotice] = useState<{
+    tone: 'success' | 'warning' | 'error';
+    text: string;
+  } | null>(null);
+  const [processingMedia, setProcessingMedia] = useState(false);
+  const [pendingOptimize, setPendingOptimize] = useState<{
+    candidate: OptimizationCandidate;
+    replacedStorageBytes: number;
+    targetLabel: string;
+    onApply: (dataUrl: string) => void;
+  } | null>(null);
+
+  const storageBreakdown = useMemo(
+    () => calculateStorageBreakdown(project, currentSlotId),
+    [project, currentSlotId]
+  );
 
   useEffect(() => {
     if (selectedCtrl) {
       setNameDraft(selectedCtrl.name);
       setNameError(null);
     }
+    setMediaNotice(null);
   }, [selectedCtrl?.id, selectedCtrl?.name]);
 
   if (!activeForm) {
@@ -82,6 +119,92 @@ export const PropertyInspector: React.FC = () => {
         : `Renamed to ${trimmed}`
     );
     setTimeout(() => setRenameToast(null), 3200);
+  };
+
+  const handleEmbeddedMediaUpload = async (
+    file: File,
+    kind: 'image' | 'audio',
+    currentValue: any,
+    onChange: (val: any) => void
+  ) => {
+    setMediaNotice(null);
+    const replacedStorageBytes =
+      typeof currentValue === 'string' && currentValue.startsWith('data:')
+        ? estimateDataUrlStorageBytes(currentValue)
+        : 0;
+
+    const latestState = useProjectStore.getState();
+    const latestBreakdown = calculateStorageBreakdown(
+      latestState.project,
+      latestState.currentSlotId
+    );
+    const availableBytes = Math.max(
+      0,
+      latestBreakdown.limitBytes - (latestBreakdown.totalUsedBytes - replacedStorageBytes)
+    );
+
+    if (availableBytes <= 0) {
+      setMediaNotice({
+        tone: 'error',
+        text: 'Browser save space is full! Delete unused resources or saved projects before uploading.',
+      });
+      return;
+    }
+
+    const formForHint = latestState.getActiveForm() ?? latestState.project.forms[0];
+    const formHint = formForHint
+      ? {
+          width: formForHint.width,
+          height: formForHint.height,
+          name: formForHint.name,
+          controlWidth: selectedCtrl && kind === 'image' ? selectedCtrl.width : undefined,
+          controlHeight: selectedCtrl && kind === 'image' ? selectedCtrl.height : undefined,
+        }
+      : undefined;
+
+    setProcessingMedia(true);
+    let prepared;
+    try {
+      prepared = await inspectAndPrepareMediaUpload(file, {
+        remainingStorageBytes: availableBytes,
+        isResourceMode: false,
+        forceKind: kind,
+        formHint,
+      });
+    } catch {
+      setProcessingMedia(false);
+      setMediaNotice({
+        tone: 'error',
+        text: `Could not read "${file.name}".`,
+      });
+      return;
+    }
+    setProcessingMedia(false);
+
+    if (prepared.kind === 'optimize-prompt') {
+      setPendingOptimize({
+        candidate: prepared.candidate,
+        replacedStorageBytes,
+        targetLabel: kind === 'image' ? 'Embedded Image' : 'Embedded Sound',
+        onApply: onChange,
+      });
+      return;
+    }
+
+    const fit = canFitInStorage(
+      latestBreakdown,
+      prepared.file.storageBytes,
+      replacedStorageBytes
+    );
+    if (!fit.fits) {
+      setMediaNotice({
+        tone: 'error',
+        text: `"${prepared.file.name}" needs ${formatByteSize(prepared.file.storageBytes)} of save space, but only ${formatByteSize(availableBytes)} is left.`,
+      });
+      return;
+    }
+
+    onChange(prepared.file.dataUrl);
   };
 
   const renderPropEditor = (schema: PropertySchema, value: any, onChange: (val: any) => void) => {
@@ -186,11 +309,19 @@ export const PropertyInspector: React.FC = () => {
         const imageResources = projectResources.filter(
           (r) => r.mimeType.startsWith('image/') || /\.(png|jpe?g|gif|svg|webp)$/i.test(r.name)
         );
+        const isEmbedded = typeof value === 'string' && value.startsWith('data:');
+        const currentPropBytes = isEmbedded ? estimateDataUrlStorageBytes(value) : 0;
+        const isFullForProp =
+          storageBreakdown.totalUsedBytes - currentPropBytes >= storageBreakdown.limitBytes;
+        const embeddedLabel = isEmbedded
+          ? `[Embedded Image — ${formatByteSize(estimateDataUrlDecodedBytes(value))}]`
+          : value ?? '';
+
         return (
           <div className="space-y-1.5">
             <input
               type="text"
-              value={typeof value === 'string' && value.startsWith('data:') ? '[Embedded Image]' : value ?? ''}
+              value={embeddedLabel}
               onChange={(e) => onChange(e.target.value)}
               placeholder="URL, /vp_resources/..., or upload"
               className="w-full px-1.5 py-0.5 text-xs font-mono rounded border outline-none"
@@ -225,26 +356,59 @@ export const PropertyInspector: React.FC = () => {
                 ))}
               </select>
             )}
-            <label className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] rounded border cursor-pointer hover:bg-blue-500/10"
-              style={{ borderColor: 'var(--ide-border)' }}
-            >
-              <Upload className="w-3 h-3" />
-              <span>Upload from PC</span>
-              <input
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (!file) return;
-                  const reader = new FileReader();
-                  reader.onload = () => {
-                    if (typeof reader.result === 'string') onChange(reader.result);
-                  };
-                  reader.readAsDataURL(file);
-                }}
-              />
-            </label>
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <label
+                title={
+                  isFullForProp
+                    ? 'Browser save space is full. Delete unused resources first.'
+                    : 'Upload image from your computer'
+                }
+                className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] rounded border ${
+                  isFullForProp || processingMedia
+                    ? 'opacity-55 cursor-not-allowed text-red-600 dark:text-red-400 border-red-400/50'
+                    : 'cursor-pointer hover:bg-blue-500/10'
+                }`}
+                style={!isFullForProp && !processingMedia ? { borderColor: 'var(--ide-border)' } : undefined}
+              >
+                {isFullForProp ? (
+                  <>
+                    <Ban className="w-3 h-3" />
+                    <span>Storage Full</span>
+                  </>
+                ) : processingMedia ? (
+                  <>
+                    <Loader2 className="w-3 h-3 animate-spin" />
+                    <span>Optimizing...</span>
+                  </>
+                ) : (
+                  <>
+                    <Upload className="w-3 h-3" />
+                    <span>Upload from PC</span>
+                  </>
+                )}
+                <input
+                  type="file"
+                  accept="image/*"
+                  disabled={isFullForProp || processingMedia}
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = '';
+                    if (!file) return;
+                    void handleEmbeddedMediaUpload(file, 'image', value, onChange);
+                  }}
+                />
+              </label>
+              {isFullForProp && (
+                <button
+                  type="button"
+                  onClick={() => setShowResourceModal(true)}
+                  className="text-[10px] text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                >
+                  Manage Space
+                </button>
+              )}
+            </div>
           </div>
         );
       }
@@ -253,11 +417,19 @@ export const PropertyInspector: React.FC = () => {
         const audioResources = projectResources.filter(
           (r) => r.mimeType.startsWith('audio/') || /\.(mp3|wav|ogg|m4a)$/i.test(r.name)
         );
+        const isEmbedded = typeof value === 'string' && value.startsWith('data:');
+        const currentPropBytes = isEmbedded ? estimateDataUrlStorageBytes(value) : 0;
+        const isFullForProp =
+          storageBreakdown.totalUsedBytes - currentPropBytes >= storageBreakdown.limitBytes;
+        const embeddedLabel = isEmbedded
+          ? `[Embedded Audio — ${formatByteSize(estimateDataUrlDecodedBytes(value))}]`
+          : value ?? '';
+
         return (
           <div className="space-y-1.5">
             <input
               type="text"
-              value={typeof value === 'string' && value.startsWith('data:') ? '[Embedded Audio]' : value ?? ''}
+              value={embeddedLabel}
               onChange={(e) => onChange(e.target.value)}
               placeholder="URL, /vp_resources/..., or upload"
               className="w-full px-1.5 py-0.5 text-xs font-mono rounded border outline-none"
@@ -292,26 +464,59 @@ export const PropertyInspector: React.FC = () => {
                 ))}
               </select>
             )}
-            <label className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] rounded border cursor-pointer hover:bg-blue-500/10"
-              style={{ borderColor: 'var(--ide-border)' }}
-            >
-              <Upload className="w-3 h-3" />
-              <span>Upload from PC</span>
-              <input
-                type="file"
-                accept="audio/*"
-                className="hidden"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (!file) return;
-                  const reader = new FileReader();
-                  reader.onload = () => {
-                    if (typeof reader.result === 'string') onChange(reader.result);
-                  };
-                  reader.readAsDataURL(file);
-                }}
-              />
-            </label>
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <label
+                title={
+                  isFullForProp
+                    ? 'Browser save space is full. Delete unused resources first.'
+                    : 'Upload audio clip from your computer'
+                }
+                className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] rounded border ${
+                  isFullForProp || processingMedia
+                    ? 'opacity-55 cursor-not-allowed text-red-600 dark:text-red-400 border-red-400/50'
+                    : 'cursor-pointer hover:bg-blue-500/10'
+                }`}
+                style={!isFullForProp && !processingMedia ? { borderColor: 'var(--ide-border)' } : undefined}
+              >
+                {isFullForProp ? (
+                  <>
+                    <Ban className="w-3 h-3" />
+                    <span>Storage Full</span>
+                  </>
+                ) : processingMedia ? (
+                  <>
+                    <Loader2 className="w-3 h-3 animate-spin" />
+                    <span>Optimizing...</span>
+                  </>
+                ) : (
+                  <>
+                    <Upload className="w-3 h-3" />
+                    <span>Upload from PC</span>
+                  </>
+                )}
+                <input
+                  type="file"
+                  accept="audio/*"
+                  disabled={isFullForProp || processingMedia}
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = '';
+                    if (!file) return;
+                    void handleEmbeddedMediaUpload(file, 'audio', value, onChange);
+                  }}
+                />
+              </label>
+              {isFullForProp && (
+                <button
+                  type="button"
+                  onClick={() => setShowResourceModal(true)}
+                  className="text-[10px] text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                >
+                  Manage Space
+                </button>
+              )}
+            </div>
           </div>
         );
       }
@@ -457,6 +662,48 @@ export const PropertyInspector: React.FC = () => {
         <div className="px-2.5 py-1.5 bg-emerald-500/15 border-b border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-[11px] flex items-center gap-1.5">
           <CheckCircle2 className="w-3.5 h-3.5 flex-shrink-0" />
           <span>{renameToast}</span>
+        </div>
+      )}
+
+      {/* Embedded Media Storage / Optimization Notice */}
+      {mediaNotice && (
+        <div
+          className={`px-2.5 py-1.5 border-b text-[11px] flex items-start justify-between gap-1.5 ${
+            mediaNotice.tone === 'error'
+              ? 'bg-red-500/15 border-red-500/30 text-red-700 dark:text-red-300'
+              : mediaNotice.tone === 'success'
+                ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+                : 'bg-amber-500/15 border-amber-500/30 text-amber-800 dark:text-amber-300'
+          }`}
+        >
+          <div className="flex items-start gap-1.5 min-w-0">
+            {mediaNotice.tone === 'error' ? (
+              <Ban className="w-3.5 h-3.5 flex-shrink-0 mt-0.5" />
+            ) : mediaNotice.tone === 'success' ? (
+              <CheckCircle2 className="w-3.5 h-3.5 flex-shrink-0 mt-0.5" />
+            ) : (
+              <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0 mt-0.5" />
+            )}
+            <div className="min-w-0">
+              <span>{mediaNotice.text}</span>
+              {mediaNotice.tone !== 'success' && (
+                <button
+                  type="button"
+                  onClick={() => setShowResourceModal(true)}
+                  className="ml-1.5 underline font-semibold cursor-pointer"
+                >
+                  Open Resources
+                </button>
+              )}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setMediaNotice(null)}
+            className="p-0.5 rounded hover:bg-black/10 dark:hover:bg-white/10 flex-shrink-0"
+          >
+            <X className="w-3 h-3" />
+          </button>
         </div>
       )}
 
@@ -750,6 +997,43 @@ export const PropertyInspector: React.FC = () => {
           {focusedDesc.text}
         </p>
       </div>
+
+      {/* Media Optimization Prompt for Embedded Image / Sound */}
+      <MediaOptimizeModal
+        candidate={pendingOptimize?.candidate ?? null}
+        storageBreakdown={storageBreakdown}
+        replacedStorageBytes={pendingOptimize?.replacedStorageBytes ?? 0}
+        targetLabel={pendingOptimize?.targetLabel ?? 'Embedded Media'}
+        blockIfOverLimit={true}
+        onAcceptOptimized={(optimizedResult) => {
+          if (!pendingOptimize) return;
+          const { candidate, onApply } = pendingOptimize;
+          onApply(optimizedResult.dataUrl);
+          const { savedPercent } = computeSavingsStats(
+            candidate.original.size,
+            optimizedResult.size
+          );
+          setMediaNotice({
+            tone: 'success',
+            text:
+              savedPercent > 0
+                ? `Optimized (${formatByteSize(candidate.original.size)} → ${formatByteSize(optimizedResult.size)}, saved ${savedPercent}%).`
+                : `Applied optimized media (${formatByteSize(optimizedResult.size)}).`,
+          });
+          setPendingOptimize(null);
+        }}
+        onKeepOriginal={() => {
+          if (!pendingOptimize) return;
+          const { candidate, onApply } = pendingOptimize;
+          onApply(candidate.original.dataUrl);
+          setMediaNotice({
+            tone: 'warning',
+            text: `Kept original (${formatByteSize(candidate.original.size)}). Watch your save space!`,
+          });
+          setPendingOptimize(null);
+        }}
+        onCancel={() => setPendingOptimize(null)}
+      />
     </div>
   );
 };

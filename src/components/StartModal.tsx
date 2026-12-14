@@ -90,8 +90,12 @@ export const StartModal: React.FC = () => {
   };
 
   const handleDuplicateSlot = (slot: SavedProjectSlot) => {
-    duplicateSavedSlot(slot.id);
-    setSlots(listSavedSlots());
+    try {
+      duplicateSavedSlot(slot.id);
+      setSlots(listSavedSlots());
+    } catch (err: any) {
+      window.alert(err?.message || 'Browser storage is full! Delete old saved projects first.');
+    }
   };
 
   const handleDeleteSlot = (slot: SavedProjectSlot) => {

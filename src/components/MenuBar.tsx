@@ -69,9 +69,15 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onRun, onStop, onDebugAction }
 
   const handleSave = () => {
     if (currentSlotId) {
-      const slot = saveProjectToSlot(project, currentSlotId, project.name);
-      markSaved(slot.id, slot.name);
-      flashSaved(`Saved "${slot.name}"`);
+      try {
+        const slot = saveProjectToSlot(project, currentSlotId, project.name);
+        markSaved(slot.id, slot.name);
+        flashSaved(`Saved "${slot.name}"`);
+      } catch (err: any) {
+        const msg = err?.message || 'Could not save to Browser Storage (storage full).';
+        appendConsole({ level: 'error', text: msg });
+        window.alert(msg);
+      }
       return;
     }
     handleSaveAs();
@@ -82,19 +88,25 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onRun, onStop, onDebugAction }
     if (!input || !input.trim()) return;
     const trimmed = input.trim();
     const existing = findSavedSlotByName(trimmed, null);
-    if (existing) {
-      const ok = window.confirm(
-        `A saved project named "${existing.name}" already exists in Browser Storage.\n\nClick OK to overwrite it, or Cancel to choose a different name.`
-      );
-      if (!ok) return;
-      const slot = saveProjectToSlot(project, existing.id, trimmed);
+    try {
+      if (existing) {
+        const ok = window.confirm(
+          `A saved project named "${existing.name}" already exists in Browser Storage.\n\nClick OK to overwrite it, or Cancel to choose a different name.`
+        );
+        if (!ok) return;
+        const slot = saveProjectToSlot(project, existing.id, trimmed);
+        markSaved(slot.id, slot.name);
+        flashSaved(`Overwrote "${slot.name}"`);
+        return;
+      }
+      const slot = saveProjectToSlot(project, null, trimmed);
       markSaved(slot.id, slot.name);
-      flashSaved(`Overwrote "${slot.name}"`);
-      return;
+      flashSaved(`Saved slot "${slot.name}"`);
+    } catch (err: any) {
+      const msg = err?.message || 'Could not save to Browser Storage (storage full).';
+      appendConsole({ level: 'error', text: msg });
+      window.alert(msg);
     }
-    const slot = saveProjectToSlot(project, null, trimmed);
-    markSaved(slot.id, slot.name);
-    flashSaved(`Saved slot "${slot.name}"`);
   };
 
   const handleImportFile = (e: React.ChangeEvent<HTMLInputElement>) => {

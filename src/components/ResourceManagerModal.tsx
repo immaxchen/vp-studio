@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Paperclip,
   X,
@@ -12,15 +12,26 @@ import {
   Copy,
   Check,
   AlertTriangle,
+  Loader2,
+  CheckCircle2,
+  Ban,
 } from 'lucide-react';
 import { useProjectStore } from '../store/useProjectStore';
 import { ResourceDef } from '../types/project';
+import {
+  inspectAndPrepareMediaUpload,
+  OptimizationCandidate,
+  OptimizedMediaResult,
+} from '../utils/mediaOptimizer';
+import {
+  calculateStorageBreakdown,
+  canFitInStorage,
+  formatByteSize,
+} from '../utils/storageQuota';
+import { MediaOptimizeModal } from './MediaOptimizeModal';
+import { StorageUsageBar } from './StorageUsageBar';
 
-export function formatByteSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
-}
+export { formatByteSize };
 
 function decodeTextPreview(res: ResourceDef): string {
   try {
@@ -40,23 +51,50 @@ function decodeTextPreview(res: ResourceDef): string {
   }
 }
 
+type BannerState = {
+  tone: 'warning' | 'error' | 'success';
+  text: string;
+} | null;
+
+type OptimizeDecision =
+  | { kind: 'optimized'; result: OptimizedMediaResult }
+  | { kind: 'original' }
+  | { kind: 'cancel' };
+
+interface PendingOptimizePrompt {
+  candidate: OptimizationCandidate;
+  queueInfo: { current: number; total: number } | null;
+  resolve: (decision: OptimizeDecision) => void;
+}
+
 export const ResourceManagerModal: React.FC = () => {
   const showResourceModal = useProjectStore((s) => s.showResourceModal);
   const selectedResourceId = useProjectStore((s) => s.selectedResourceId);
   const setShowResourceModal = useProjectStore((s) => s.setShowResourceModal);
-  const resources = useProjectStore((s) => s.project.resources ?? []);
+  const project = useProjectStore((s) => s.project);
+  const currentSlotId = useProjectStore((s) => s.currentSlotId);
+  const resources = project.resources ?? [];
   const addResource = useProjectStore((s) => s.addResource);
   const renameResource = useProjectStore((s) => s.renameResource);
   const deleteResource = useProjectStore((s) => s.deleteResource);
 
   const [activeId, setActiveId] = useState<string | null>(null);
   const [copiedSnippet, setCopiedSnippet] = useState(false);
-  const [warning, setWarning] = useState<string | null>(null);
+  const [banner, setBanner] = useState<BannerState>(null);
+  const [processingFileName, setProcessingFileName] = useState<string | null>(null);
+  const [pendingPrompt, setPendingPrompt] = useState<PendingOptimizePrompt | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const storageBreakdown = useMemo(
+    () => (showResourceModal ? calculateStorageBreakdown(project, currentSlotId) : null),
+    [showResourceModal, project, currentSlotId]
+  );
 
   useEffect(() => {
     if (showResourceModal) {
-      setWarning(null);
+      setBanner(null);
+      setProcessingFileName(null);
+      setPendingPrompt(null);
       if (selectedResourceId && resources.some((r) => r.id === selectedResourceId)) {
         setActiveId(selectedResourceId);
       } else {
@@ -65,39 +103,158 @@ export const ResourceManagerModal: React.FC = () => {
     }
   }, [showResourceModal, selectedResourceId]);
 
-  if (!showResourceModal) return null;
+  if (!showResourceModal || !storageBreakdown) return null;
 
   const totalBytes = resources.reduce((acc, r) => acc + (r.size || 0), 0);
   const activeRes = resources.find((r) => r.id === activeId) ?? resources[0] ?? null;
 
-  const handleFilesSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files ?? []);
-    if (files.length === 0) return;
-    setWarning(null);
+  const askUserOptimization = (
+    candidate: OptimizationCandidate,
+    queueInfo: { current: number; total: number } | null
+  ): Promise<OptimizeDecision> =>
+    new Promise((resolve) => {
+      setPendingPrompt({ candidate, queueInfo, resolve });
+    });
 
-    let bigFileWarned = false;
-    for (const file of files) {
-      if (file.size > 500 * 1024) {
-        bigFileWarned = true;
+  const handleFilesSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = '';
+    if (files.length === 0) return;
+
+    setBanner(null);
+
+    const initialState = useProjectStore.getState();
+    const initialBreakdown = calculateStorageBreakdown(
+      initialState.project,
+      initialState.currentSlotId
+    );
+    if (initialBreakdown.isFull) {
+      setBanner({
+        tone: 'error',
+        text: 'Browser save space is full! Delete unused resources or saved projects before uploading new files.',
+      });
+      return;
+    }
+
+    let optimizedCount = 0;
+    let keptOriginalLarge = false;
+    let blockedMsg: string | null = null;
+
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
+      const latestState = useProjectStore.getState();
+      const latestBreakdown = calculateStorageBreakdown(
+        latestState.project,
+        latestState.currentSlotId
+      );
+
+      if (latestBreakdown.isFull) {
+        blockedMsg =
+          'Browser save space is now full! Remaining files could not be uploaded. Delete unused resources or saved projects to free space.';
+        break;
       }
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (typeof reader.result !== 'string') return;
+
+      const activeForm = latestState.getActiveForm() ?? latestState.project.forms[0];
+      const formHint = activeForm
+        ? { width: activeForm.width, height: activeForm.height, name: activeForm.name }
+        : undefined;
+
+      setProcessingFileName(file.name);
+      let prepared;
+      try {
+        prepared = await inspectAndPrepareMediaUpload(file, {
+          remainingStorageBytes: latestBreakdown.remainingBytes,
+          isResourceMode: true,
+          formHint,
+        });
+      } catch {
+        setProcessingFileName(null);
+        blockedMsg = `Could not read "${file.name}". Please try another file.`;
+        continue;
+      }
+      setProcessingFileName(null);
+
+      // Recompute fresh breakdown right before deciding/adding
+      const postPrepState = useProjectStore.getState();
+      const postPrepBreakdown = calculateStorageBreakdown(
+        postPrepState.project,
+        postPrepState.currentSlotId
+      );
+
+      if (prepared.kind === 'optimize-prompt') {
+        const decision = await askUserOptimization(
+          prepared.candidate,
+          files.length > 1 ? { current: i + 1, total: files.length } : null
+        );
+        setPendingPrompt(null);
+
+        if (decision.kind === 'cancel') {
+          continue;
+        }
+
+        const chosen =
+          decision.kind === 'optimized'
+            ? decision.result
+            : prepared.candidate.original;
+
+        const commitState = useProjectStore.getState();
+        const commitBreakdown = calculateStorageBreakdown(
+          commitState.project,
+          commitState.currentSlotId
+        );
+        const fit = canFitInStorage(commitBreakdown, chosen.storageBytes);
+        if (!fit.fits) {
+          blockedMsg = `"${chosen.name}" needs ${formatByteSize(chosen.storageBytes)} of save space, but only ${formatByteSize(commitBreakdown.remainingBytes)} is left. Delete unused resources or saved projects first.`;
+          continue;
+        }
+
         const created = addResource({
-          name: file.name,
-          mimeType: file.type || 'application/octet-stream',
-          size: file.size,
-          dataUrl: reader.result,
+          name: chosen.name,
+          mimeType: chosen.mimeType,
+          size: chosen.size,
+          dataUrl: chosen.dataUrl,
         });
         setActiveId(created.id);
-      };
-      reader.readAsDataURL(file);
+
+        if (decision.kind === 'optimized') {
+          optimizedCount++;
+        } else {
+          keptOriginalLarge = true;
+        }
+      } else {
+        const directFile = prepared.file;
+        const fit = canFitInStorage(postPrepBreakdown, directFile.storageBytes);
+        if (!fit.fits) {
+          blockedMsg = `"${directFile.name}" needs ${formatByteSize(directFile.storageBytes)} of save space, but only ${formatByteSize(postPrepBreakdown.remainingBytes)} is left. Delete unused resources or saved projects first.`;
+          continue;
+        }
+
+        const created = addResource({
+          name: directFile.name,
+          mimeType: directFile.mimeType,
+          size: directFile.size,
+          dataUrl: directFile.dataUrl,
+        });
+        setActiveId(created.id);
+      }
     }
 
-    if (bigFileWarned) {
-      setWarning('Note: Large files (> 500 KB) can fill up browser localStorage quickly. Prefer small icons/clips or .vpproj downloads.');
+    if (blockedMsg) {
+      setBanner({ tone: 'error', text: blockedMsg });
+    } else if (keptOriginalLarge) {
+      setBanner({
+        tone: 'warning',
+        text: 'Uploaded original large file without optimization. Watch the save space meter above — large files can fill up browser storage quickly.',
+      });
+    } else if (optimizedCount > 0) {
+      setBanner({
+        tone: 'success',
+        text:
+          optimizedCount === 1
+            ? 'Auto-optimized and added resource to save browser space!'
+            : `Auto-optimized and added ${optimizedCount} resources to save browser space!`,
+      });
     }
-    e.target.value = '';
   };
 
   const handleRename = (res: ResourceDef) => {
@@ -132,15 +289,17 @@ export const ResourceManagerModal: React.FC = () => {
     setTimeout(() => setCopiedSnippet(false), 1800);
   };
 
+  const uploadDisabled = storageBreakdown.isFull || Boolean(processingFileName);
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-[1px] p-4"
       onKeyDown={(e) => {
-        if (e.key === 'Escape') setShowResourceModal(false);
+        if (e.key === 'Escape' && !pendingPrompt) setShowResourceModal(false);
       }}
     >
       <div
-        className="w-full max-w-3xl h-[76vh] max-h-[620px] rounded-xl shadow-2xl border flex flex-col overflow-hidden"
+        className="w-full max-w-3xl h-[82vh] max-h-[690px] rounded-xl shadow-2xl border flex flex-col overflow-hidden"
         style={{
           backgroundColor: 'var(--ide-surface)',
           borderColor: 'var(--ide-border)',
@@ -172,10 +331,47 @@ export const ResourceManagerModal: React.FC = () => {
           </button>
         </div>
 
-        {warning && (
-          <div className="px-4 py-2 bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-200 text-xs flex items-center gap-2 border-b border-amber-300 dark:border-amber-500/40">
-            <AlertTriangle className="w-4 h-4 flex-shrink-0" />
-            <span>{warning}</span>
+        {/* Google Drive-style Storage Usage Meter */}
+        <StorageUsageBar breakdown={storageBreakdown} />
+
+        {/* Processing status banner */}
+        {processingFileName && (
+          <div className="px-4 py-2 bg-blue-50 text-blue-800 dark:bg-blue-500/15 dark:text-blue-200 text-xs flex items-center gap-2 border-b border-blue-200 dark:border-blue-500/40">
+            <Loader2 className="w-4 h-4 animate-spin flex-shrink-0" />
+            <span>
+              Analyzing &amp; preparing <strong className="font-mono">{processingFileName}</strong>...
+            </span>
+          </div>
+        )}
+
+        {/* Contextual notification banner */}
+        {banner && (
+          <div
+            className={`px-4 py-2 text-xs flex items-center justify-between gap-2 border-b ${
+              banner.tone === 'error'
+                ? 'bg-red-100 text-red-900 border-red-300 dark:bg-red-500/20 dark:text-red-200 dark:border-red-500/40'
+                : banner.tone === 'success'
+                  ? 'bg-emerald-100 text-emerald-900 border-emerald-300 dark:bg-emerald-500/20 dark:text-emerald-200 dark:border-emerald-500/40'
+                  : 'bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-500/20 dark:text-amber-200 dark:border-amber-500/40'
+            }`}
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              {banner.tone === 'error' ? (
+                <Ban className="w-4 h-4 flex-shrink-0" />
+              ) : banner.tone === 'success' ? (
+                <CheckCircle2 className="w-4 h-4 flex-shrink-0" />
+              ) : (
+                <AlertTriangle className="w-4 h-4 flex-shrink-0" />
+              )}
+              <span>{banner.text}</span>
+            </div>
+            <button
+              onClick={() => setBanner(null)}
+              className="p-0.5 rounded hover:bg-black/10 dark:hover:bg-white/10 flex-shrink-0"
+              title="Dismiss"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
           </div>
         )}
 
@@ -186,15 +382,40 @@ export const ResourceManagerModal: React.FC = () => {
             <div className="p-2.5 border-b" style={{ borderColor: 'var(--ide-border-subtle)' }}>
               <button
                 onClick={() => fileInputRef.current?.click()}
-                className="w-full py-1.5 px-3 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                disabled={uploadDisabled}
+                title={
+                  storageBreakdown.isFull
+                    ? 'Storage is full. Delete unused resources or saved projects first.'
+                    : 'Upload images, audio, CSV, JSON, or text files'
+                }
+                className={`w-full py-1.5 px-3 rounded-md text-xs font-semibold flex items-center justify-center gap-1.5 ${
+                  storageBreakdown.isFull
+                    ? 'bg-red-500/15 text-red-600 dark:text-red-300 border border-red-400/40 cursor-not-allowed'
+                    : 'bg-blue-600 hover:bg-blue-700 text-white cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed'
+                }`}
               >
-                <Upload className="w-3.5 h-3.5" />
-                <span>Add Resource Files...</span>
+                {storageBreakdown.isFull ? (
+                  <>
+                    <Ban className="w-3.5 h-3.5" />
+                    <span>Storage Full — Cannot Upload</span>
+                  </>
+                ) : processingFileName ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Processing...</span>
+                  </>
+                ) : (
+                  <>
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>Add Resource Files...</span>
+                  </>
+                )}
               </button>
               <input
                 ref={fileInputRef}
                 type="file"
                 multiple
+                disabled={uploadDisabled}
                 className="hidden"
                 onChange={handleFilesSelected}
               />
@@ -354,7 +575,7 @@ export const ResourceManagerModal: React.FC = () => {
           }}
         >
           <span style={{ color: 'var(--ide-text-muted)' }}>
-            Total embedded resources: <strong>{resources.length}</strong> ({formatByteSize(totalBytes)})
+            Total embedded resources: <strong>{resources.length}</strong> ({formatByteSize(totalBytes)} raw • {formatByteSize(storageBreakdown.resourcesBytes)} in save space)
           </span>
           <button
             onClick={() => setShowResourceModal(false)}
@@ -364,6 +585,18 @@ export const ResourceManagerModal: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {/* Auto-optimization approval prompt */}
+      <MediaOptimizeModal
+        candidate={pendingPrompt?.candidate ?? null}
+        storageBreakdown={storageBreakdown}
+        targetLabel="Project Resources"
+        queueInfo={pendingPrompt?.queueInfo ?? null}
+        blockIfOverLimit={true}
+        onAcceptOptimized={(result) => pendingPrompt?.resolve({ kind: 'optimized', result })}
+        onKeepOriginal={() => pendingPrompt?.resolve({ kind: 'original' })}
+        onCancel={() => pendingPrompt?.resolve({ kind: 'cancel' })}
+      />
     </div>
   );
 };

@@ -1,6 +1,15 @@
 import { SavedProjectSlot, VPProject } from '../types/project';
+import { SLOTS_STORAGE_KEY } from '../utils/storageQuota';
 
-const SLOTS_STORAGE_KEY = 'vp_studio_saved_slots_v1';
+export class StorageQuotaError extends Error {
+  constructor(message?: string) {
+    super(
+      message ||
+        'Browser storage is full! Delete unused resources or old saved projects, optimize large media, or download your project as a .vpproj file.'
+    );
+    this.name = 'StorageQuotaError';
+  }
+}
 
 export function generateId(prefix = 'id'): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -24,7 +33,19 @@ export function listSavedSlots(): SavedProjectSlot[] {
 }
 
 function writeSlots(slots: SavedProjectSlot[]): void {
-  localStorage.setItem(SLOTS_STORAGE_KEY, JSON.stringify(slots));
+  try {
+    localStorage.setItem(SLOTS_STORAGE_KEY, JSON.stringify(slots));
+  } catch (err: any) {
+    if (
+      err?.name === 'QuotaExceededError' ||
+      err?.name === 'NS_ERROR_DOM_QUOTA_REACHED' ||
+      err?.code === 22 ||
+      err?.code === 1014
+    ) {
+      throw new StorageQuotaError();
+    }
+    throw err;
+  }
 }
 
 export function saveProjectToSlot(

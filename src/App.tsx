@@ -194,29 +194,35 @@ export const App: React.FC = () => {
       // Ctrl+S: Quick Save
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
         e.preventDefault();
-        if (state.currentSlotId) {
-          const slot = saveProjectToSlot(state.project, state.currentSlotId, state.project.name);
-          state.markSaved(slot.id, slot.name);
-          state.appendConsole({ level: 'info', text: `Saved "${slot.name}" to Browser Storage.` });
-        } else {
-          const name = window.prompt('Save project to Browser Storage as:', state.project.name);
-          if (name && name.trim()) {
-            const trimmed = name.trim();
-            const existing = findSavedSlotByName(trimmed, null);
-            if (existing) {
-              const ok = window.confirm(
-                `A saved project named "${existing.name}" already exists in Browser Storage.\n\nClick OK to overwrite it, or Cancel to choose a different name.`
-              );
-              if (!ok) return;
-              const slot = saveProjectToSlot(state.project, existing.id, trimmed);
-              state.markSaved(slot.id, slot.name);
-              state.appendConsole({ level: 'info', text: `Overwrote saved slot "${slot.name}".` });
-            } else {
-              const slot = saveProjectToSlot(state.project, null, trimmed);
-              state.markSaved(slot.id, slot.name);
-              state.appendConsole({ level: 'info', text: `Saved slot "${slot.name}".` });
+        try {
+          if (state.currentSlotId) {
+            const slot = saveProjectToSlot(state.project, state.currentSlotId, state.project.name);
+            state.markSaved(slot.id, slot.name);
+            state.appendConsole({ level: 'info', text: `Saved "${slot.name}" to Browser Storage.` });
+          } else {
+            const name = window.prompt('Save project to Browser Storage as:', state.project.name);
+            if (name && name.trim()) {
+              const trimmed = name.trim();
+              const existing = findSavedSlotByName(trimmed, null);
+              if (existing) {
+                const ok = window.confirm(
+                  `A saved project named "${existing.name}" already exists in Browser Storage.\n\nClick OK to overwrite it, or Cancel to choose a different name.`
+                );
+                if (!ok) return;
+                const slot = saveProjectToSlot(state.project, existing.id, trimmed);
+                state.markSaved(slot.id, slot.name);
+                state.appendConsole({ level: 'info', text: `Overwrote saved slot "${slot.name}".` });
+              } else {
+                const slot = saveProjectToSlot(state.project, null, trimmed);
+                state.markSaved(slot.id, slot.name);
+                state.appendConsole({ level: 'info', text: `Saved slot "${slot.name}".` });
+              }
             }
           }
+        } catch (err: any) {
+          const msg = err?.message || 'Could not save to Browser Storage (storage full).';
+          state.appendConsole({ level: 'error', text: msg });
+          window.alert(msg);
         }
         return;
       }
