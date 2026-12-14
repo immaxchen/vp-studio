@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Zap,
   Sliders,
@@ -11,10 +11,13 @@ import {
   Ban,
   Loader2,
   X,
+  Play,
+  Square,
+  Volume2,
 } from 'lucide-react';
 import { CONTROL_REGISTRY, FORM_EVENTS } from '../controls/registry';
 import { useProjectStore } from '../store/useProjectStore';
-import { PropertySchema } from '../types/project';
+import { PropertySchema, ResourceDef } from '../types/project';
 import { validatePythonIdentifier } from '../utils/codeGen';
 import {
   computeSavingsStats,
@@ -29,10 +32,12 @@ import {
   formatByteSize,
 } from '../utils/storageQuota';
 import { MediaOptimizeModal } from './MediaOptimizeModal';
+import { MusicPreviewPanel } from './MusicPreviewPanel';
 
 export const PropertyInspector: React.FC = () => {
   const project = useProjectStore((s) => s.project);
   const currentSlotId = useProjectStore((s) => s.currentSlotId);
+  const storageRevision = useProjectStore((s) => s.storageRevision);
   const activeForm = useProjectStore((s) => s.getActiveForm());
   const projectResources = project.resources ?? [];
   const selectedControlIds = useProjectStore((s) => s.selectedControlIds);
@@ -77,7 +82,7 @@ export const PropertyInspector: React.FC = () => {
 
   const storageBreakdown = useMemo(
     () => calculateStorageBreakdown(project, currentSlotId),
-    [project, currentSlotId]
+    [project, currentSlotId, storageRevision]
   );
 
   useEffect(() => {
@@ -943,6 +948,26 @@ export const PropertyInspector: React.FC = () => {
                 ));
               })()}
 
+            {/* Sound Live Preview Player */}
+            {selectedCtrl.type === 'Sound' && (
+              <SoundPreviewCard
+                controlId={selectedCtrl.id}
+                src={String(selectedCtrl.props.src ?? '')}
+                volume={Number(selectedCtrl.props.volume ?? 0.7)}
+                loop={Boolean(selectedCtrl.props.loop)}
+                resources={projectResources}
+              />
+            )}
+
+            {/* Music Synthesizer Live Preview */}
+            {selectedCtrl.type === 'Music' && (
+              <MusicPreviewPanel
+                controlName={selectedCtrl.name}
+                volume={Number(selectedCtrl.props.volume ?? 0.5)}
+                waveform={String(selectedCtrl.props.waveform ?? 'triangle')}
+              />
+            )}
+
             {/* Layout Geometry for visual controls */}
             {ctrlDef && !ctrlDef.isNonVisual && (
               <div className="pt-2 border-t space-y-1.5" style={{ borderColor: 'var(--ide-border-subtle)' }}>
@@ -1026,10 +1051,14 @@ export const PropertyInspector: React.FC = () => {
           if (!pendingOptimize) return;
           const { candidate, onApply } = pendingOptimize;
           onApply(candidate.original.dataUrl);
-          setMediaNotice({
-            tone: 'warning',
-            text: `Kept original (${formatByteSize(candidate.original.size)}). Watch your save space!`,
-          });
+          if (candidate.needsOptimization) {
+            setMediaNotice({
+              tone: 'warning',
+              text: `Kept original (${formatByteSize(candidate.original.size)}). Watch your save space!`,
+            });
+          } else {
+            setMediaNotice(null);
+          }
           setPendingOptimize(null);
         }}
         onCancel={() => setPendingOptimize(null)}
@@ -1054,6 +1083,128 @@ const PropRow: React.FC<{
     <div className="min-w-0">{children}</div>
   </div>
 );
+
+const SoundPreviewCard: React.FC<{
+  controlId: string;
+  src: string;
+  volume: number;
+  loop: boolean;
+  resources: ResourceDef[];
+}> = ({ controlId, src, volume, loop, resources }) => {
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [playError, setPlayError] = useState<string | null>(null);
+
+  const resolvedSrc = useMemo(() => {
+    const s = src.trim();
+    if (!s) return '';
+    if (s.startsWith('data:') || s.startsWith('http://') || s.startsWith('https://') || s.startsWith('blob:')) {
+      return s;
+    }
+    const stripped = s.replace(/^\/vp_resources\//, '');
+    const match = resources.find((r) => r.name === stripped || r.name === s);
+    return match ? match.dataUrl : '';
+  }, [src, resources]);
+
+  const stopAudio = () => {
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.currentTime = 0;
+      audioRef.current = null;
+    }
+    setIsPlaying(false);
+  };
+
+  // Stop playback when switching control, changing src, or unmounting
+  useEffect(() => {
+    stopAudio();
+    setPlayError(null);
+    return () => stopAudio();
+  }, [controlId, resolvedSrc]);
+
+  // Update live volume/loop while playing
+  useEffect(() => {
+    if (audioRef.current) {
+      audioRef.current.volume = Math.max(0, Math.min(1, Number.isFinite(volume) ? volume : 0.7));
+      audioRef.current.loop = loop;
+    }
+  }, [volume, loop]);
+
+  const handleTogglePlay = () => {
+    setPlayError(null);
+    if (isPlaying) {
+      stopAudio();
+      return;
+    }
+    if (!resolvedSrc) return;
+    const audio = new Audio(resolvedSrc);
+    audio.volume = Math.max(0, Math.min(1, Number.isFinite(volume) ? volume : 0.7));
+    audio.loop = loop;
+    audio.onended = () => {
+      if (!audio.loop) {
+        setIsPlaying(false);
+        audioRef.current = null;
+      }
+    };
+    audio.onerror = () => {
+      setIsPlaying(false);
+      audioRef.current = null;
+      setPlayError('Unable to play this audio source.');
+    };
+    audioRef.current = audio;
+    setIsPlaying(true);
+    audio.play().catch(() => {
+      setIsPlaying(false);
+      audioRef.current = null;
+      setPlayError('Playback failed — check the audio source.');
+    });
+  };
+
+  return (
+    <div
+      className="pt-2 border-t space-y-1.5"
+      style={{ borderColor: 'var(--ide-border-subtle)' }}
+    >
+      <div className="flex items-center justify-between">
+        <span
+          className="text-[10px] font-semibold uppercase flex items-center gap-1"
+          style={{ color: 'var(--ide-text-muted)' }}
+        >
+          <Volume2 className="w-3 h-3 text-amber-500" />
+          <span>Sound Preview</span>
+        </span>
+        <span className="text-[10px] font-mono" style={{ color: 'var(--ide-text-muted)' }}>
+          Vol {Math.round(Math.max(0, Math.min(1, volume)) * 100)}%{loop ? ' • Loop' : ''}
+        </span>
+      </div>
+
+      <button
+        type="button"
+        disabled={!resolvedSrc}
+        onClick={handleTogglePlay}
+        className={`w-full py-1.5 px-2.5 rounded-md text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+          isPlaying
+            ? 'bg-red-600 hover:bg-red-700 text-white'
+            : 'bg-amber-500 hover:bg-amber-600 text-white'
+        }`}
+      >
+        {isPlaying ? (
+          <>
+            <Square className="w-3 h-3 fill-current" />
+            <span>Stop Preview</span>
+          </>
+        ) : (
+          <>
+            <Play className="w-3 h-3 fill-current" />
+            <span>{resolvedSrc ? 'Play Sound Preview' : 'Set src to Preview'}</span>
+          </>
+        )}
+      </button>
+
+      {playError && <div className="text-[10px] text-red-500">{playError}</div>}
+    </div>
+  );
+};
 
 const JsonPropEditor: React.FC<{ value: any; onChange: (v: any) => void }> = ({ value, onChange }) => {
   const [text, setText] = useState(() => JSON.stringify(value ?? {}, null, 2));

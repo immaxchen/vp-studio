@@ -5,15 +5,21 @@ import { formatByteSize, StorageBreakdown } from '../utils/storageQuota';
 interface StorageUsageBarProps {
   breakdown: StorageBreakdown;
   compact?: boolean;
+  onManageBrowserStorage?: (initialTab?: 'slots' | 'data') => void;
 }
 
-export const StorageUsageBar: React.FC<StorageUsageBarProps> = ({ breakdown, compact = false }) => {
+export const StorageUsageBar: React.FC<StorageUsageBarProps> = ({
+  breakdown,
+  compact = false,
+  onManageBrowserStorage,
+}) => {
   const {
     limitBytes,
     resourcesBytes,
     embeddedMediaBytes,
     projectCodeBytes,
     otherSlotsBytes,
+    otherBrowserDataBytes,
     totalUsedBytes,
     remainingBytes,
     usedPercent,
@@ -31,6 +37,7 @@ export const StorageUsageBar: React.FC<StorageUsageBarProps> = ({ breakdown, com
   const resPct = pctOf(resourcesBytes);
   const embPct = pctOf(embeddedMediaBytes);
   const otherPct = pctOf(otherSlotsBytes);
+  const otherSitePct = pctOf(otherBrowserDataBytes);
   const codePct = pctOf(projectCodeBytes);
 
   const badgeClass =
@@ -104,11 +111,28 @@ export const StorageUsageBar: React.FC<StorageUsageBarProps> = ({ breakdown, com
           </span>
         </div>
 
-        <span
-          className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${badgeClass}`}
-        >
-          {isFull ? `Storage Full (${Math.round(usedPercent)}%)` : `${roundedPct}% used`}
-        </span>
+        <div className="flex items-center gap-1.5">
+          {onManageBrowserStorage && (
+            <button
+              type="button"
+              onClick={() =>
+                onManageBrowserStorage(
+                  otherSlotsBytes === 0 && otherBrowserDataBytes > 0 ? 'data' : 'slots'
+                )
+              }
+              title="Manage Browser Storage (saved projects & browser data)"
+              className="text-[11px] font-medium px-2.5 py-0.5 rounded-full border hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer transition-colors"
+              style={{ borderColor: 'var(--ide-border)', color: 'var(--ide-text)' }}
+            >
+              Manage
+            </button>
+          )}
+          <span
+            className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${badgeClass}`}
+          >
+            {isFull ? `Storage Full (${Math.round(usedPercent)}%)` : `${roundedPct}% used`}
+          </span>
+        </div>
       </div>
 
       {/* Google Drive-style Segmented Progress Bar */}
@@ -143,6 +167,13 @@ export const StorageUsageBar: React.FC<StorageUsageBarProps> = ({ breakdown, com
             style={{ width: `${Math.max(otherPct, 0.8)}%` }}
           />
         )}
+        {otherBrowserDataBytes > 0 && (
+          <div
+            title={`Other App/Site Browser Data (e.g. Storage controls or sibling pages on this domain): ${formatByteSize(otherBrowserDataBytes)}`}
+            className="h-full transition-all duration-300 bg-sky-400"
+            style={{ width: `${Math.max(otherSitePct, 0.5)}%` }}
+          />
+        )}
         {projectCodeBytes > 0 && (
           <div
             title={`Code & Forms: ${formatByteSize(projectCodeBytes)}`}
@@ -168,6 +199,15 @@ export const StorageUsageBar: React.FC<StorageUsageBarProps> = ({ breakdown, com
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2 h-2 rounded-full bg-amber-500" />
             <span>Other Saved Projects: {formatByteSize(otherSlotsBytes)}</span>
+          </span>
+        )}
+        {otherBrowserDataBytes > 0 && (
+          <span
+            className="inline-flex items-center gap-1.5"
+            title="Data stored by app Storage controls (vp_app_*) or other pages sharing this browser domain"
+          >
+            <span className="w-2 h-2 rounded-full bg-sky-400" />
+            <span>Other Browser Data: {formatByteSize(otherBrowserDataBytes)}</span>
           </span>
         )}
         <span className="inline-flex items-center gap-1.5">

@@ -30,6 +30,7 @@ type SectionKey = 'forms' | 'modules' | 'packages' | 'resources';
 export const ProjectExplorer: React.FC = () => {
   const project = useProjectStore((s) => s.project);
   const currentSlotId = useProjectStore((s) => s.currentSlotId);
+  useProjectStore((s) => s.storageRevision);
   const activeDocument = useProjectStore((s) => s.activeDocument);
   const selectedControlIds = useProjectStore((s) => s.selectedControlIds);
   const setActiveDocument = useProjectStore((s) => s.setActiveDocument);

@@ -71,6 +71,8 @@ export const ResourceManagerModal: React.FC = () => {
   const showResourceModal = useProjectStore((s) => s.showResourceModal);
   const selectedResourceId = useProjectStore((s) => s.selectedResourceId);
   const setShowResourceModal = useProjectStore((s) => s.setShowResourceModal);
+  const setShowBrowserStorageModal = useProjectStore((s) => s.setShowBrowserStorageModal);
+  const storageRevision = useProjectStore((s) => s.storageRevision);
   const project = useProjectStore((s) => s.project);
   const currentSlotId = useProjectStore((s) => s.currentSlotId);
   const resources = project.resources ?? [];
@@ -87,7 +89,7 @@ export const ResourceManagerModal: React.FC = () => {
 
   const storageBreakdown = useMemo(
     () => (showResourceModal ? calculateStorageBreakdown(project, currentSlotId) : null),
-    [showResourceModal, project, currentSlotId]
+    [showResourceModal, project, currentSlotId, storageRevision]
   );
 
   useEffect(() => {
@@ -218,7 +220,7 @@ export const ResourceManagerModal: React.FC = () => {
 
         if (decision.kind === 'optimized') {
           optimizedCount++;
-        } else {
+        } else if (prepared.candidate.needsOptimization) {
           keptOriginalLarge = true;
         }
       } else {
@@ -332,7 +334,10 @@ export const ResourceManagerModal: React.FC = () => {
         </div>
 
         {/* Google Drive-style Storage Usage Meter */}
-        <StorageUsageBar breakdown={storageBreakdown} />
+        <StorageUsageBar
+          breakdown={storageBreakdown}
+          onManageBrowserStorage={(tab) => setShowBrowserStorageModal(true, tab)}
+        />
 
         {/* Processing status banner */}
         {processingFileName && (

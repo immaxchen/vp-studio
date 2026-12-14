@@ -62,6 +62,7 @@ export const MediaOptimizeModal: React.FC<MediaOptimizeModalProps> = ({
   // Live optimized result updated whenever user tweaks options
   const [liveOptimized, setLiveOptimized] = useState<OptimizedMediaResult | null>(null);
   const [isReencoding, setIsReencoding] = useState(false);
+  const [hasUserEdited, setHasUserEdited] = useState(false);
 
   // Image editor state
   const [imageViewMode, setImageViewMode] = useState<'preview' | 'crop'>('preview');
@@ -82,6 +83,7 @@ export const MediaOptimizeModal: React.FC<MediaOptimizeModalProps> = ({
     setImageViewMode('preview');
     setAudioPreviewSource('optimized');
     setIsReencoding(false);
+    setHasUserEdited(false);
 
     if (!candidate) {
       setLiveOptimized(null);
@@ -126,9 +128,11 @@ export const MediaOptimizeModal: React.FC<MediaOptimizeModalProps> = ({
 
     if (isInitialMatch) {
       setLiveOptimized(candidate.optimized);
+      setHasUserEdited(false);
       return;
     }
 
+    setHasUserEdited(true);
     const timer = window.setTimeout(() => {
       const next = renderOptimizedImage(candidate.imageSession!.source, imageOpts);
       setLiveOptimized(next);
@@ -150,9 +154,11 @@ export const MediaOptimizeModal: React.FC<MediaOptimizeModalProps> = ({
     if (isInitialMatch) {
       setLiveOptimized(candidate.optimized);
       setIsReencoding(false);
+      setHasUserEdited(false);
       return;
     }
 
+    setHasUserEdited(true);
     const seq = ++encodeSeqRef.current;
     const signal = { cancelled: false };
     setIsReencoding(true);
@@ -246,6 +252,7 @@ export const MediaOptimizeModal: React.FC<MediaOptimizeModalProps> = ({
   const canKeepOriginal = !blockIfOverLimit || origFit.fits;
   const canUseOptimized = !isReencoding && (!blockIfOverLimit || optFit.fits);
   const isImage = candidate.kind === 'image';
+  const isUsingAsIsDefault = !candidate.needsOptimization && !hasUserEdited;
 
   const imgSource = candidate.imageSession?.source;
   const croppedMaxDim =
@@ -298,7 +305,9 @@ export const MediaOptimizeModal: React.FC<MediaOptimizeModalProps> = ({
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <h3 className="font-semibold text-sm truncate">
-                  Optimize {isImage ? 'Image' : 'Audio'} to Save Space
+                  {candidate.needsOptimization
+                    ? `Optimize ${isImage ? 'Image' : 'Audio'} to Save Space`
+                    : `Prepare ${isImage ? 'Image' : 'Audio'} (Crop / Trim / Preview)`}
                 </h3>
                 {queueInfo && queueInfo.total > 1 && (
                   <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-blue-500/15 text-blue-600 dark:text-blue-400 font-semibold flex-shrink-0">
@@ -307,7 +316,9 @@ export const MediaOptimizeModal: React.FC<MediaOptimizeModalProps> = ({
                 )}
               </div>
               <p className="text-[11px]" style={{ color: 'var(--ide-text-muted)' }}>
-                {targetLabel} • Space-saving defaults pre-selected ({formatByteSize(storageBreakdown.limitBytes)} limit)
+                {candidate.needsOptimization
+                  ? `${targetLabel} • Space-saving defaults pre-selected (${formatByteSize(storageBreakdown.limitBytes)} limit)`
+                  : `${targetLabel} • Already compact — upload as-is or ${isImage ? 'crop / resize' : 'trim / compress'} below`}
               </p>
             </div>
           </div>
@@ -336,10 +347,10 @@ export const MediaOptimizeModal: React.FC<MediaOptimizeModalProps> = ({
         {/* Scrollable Body */}
         <div className="p-4 space-y-3.5 text-xs overflow-y-auto flex-1 min-h-0">
           {/* Compact Before -> After comparison cards */}
-          <div className="grid grid-cols-[1fr_auto_1fr] items-stretch gap-2">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch gap-2">
             {/* Original Card */}
             <div
-              className={`px-3 py-2 rounded-lg border space-y-0.5 ${
+              className={`min-w-0 overflow-hidden px-3 py-2 rounded-lg border space-y-1 ${
                 !origFit.fits ? 'border-red-400 bg-red-50/50 dark:bg-red-500/10' : ''
               }`}
               style={
@@ -351,77 +362,120 @@ export const MediaOptimizeModal: React.FC<MediaOptimizeModalProps> = ({
                   : undefined
               }
             >
-              <div className="flex items-center justify-between gap-1">
-                <span className="text-[10px] font-semibold uppercase tracking-wide" style={{ color: 'var(--ide-text-muted)' }}>
+              <div className="flex items-center justify-between gap-1 min-w-0">
+                <span className="text-[10px] font-semibold uppercase tracking-wide flex-shrink-0" style={{ color: 'var(--ide-text-muted)' }}>
                   Original
                 </span>
-                {!origFit.fits && (
-                  <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-red-500 text-white">
+                {!origFit.fits ? (
+                  <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-red-500 text-white flex-shrink-0">
                     Exceeds Limit
                   </span>
-                )}
+                ) : candidate.original.durationSec !== undefined ? (
+                  <span className="font-mono text-[10px] flex-shrink-0" style={{ color: 'var(--ide-text-muted)' }}>
+                    {formatDuration(candidate.original.durationSec, true)}
+                  </span>
+                ) : null}
               </div>
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="text-sm font-bold">{formatByteSize(candidate.original.size)}</span>
-                <span className="font-mono text-[10px] truncate" title={candidate.original.name} style={{ color: 'var(--ide-text-muted)' }}>
+
+              <div className="flex items-baseline justify-between gap-2 min-w-0">
+                <span className="text-sm font-bold whitespace-nowrap flex-shrink-0">
+                  {formatByteSize(candidate.original.size)}
+                </span>
+                <span
+                  className="font-mono text-[10px] truncate min-w-0"
+                  title={candidate.original.name}
+                  style={{ color: 'var(--ide-text-muted)' }}
+                >
                   {candidate.original.name}
                 </span>
               </div>
-              <div className="text-[10px] flex items-center justify-between gap-1 flex-wrap" style={{ color: 'var(--ide-text-muted)' }}>
-                <span>
-                  {candidate.original.width && candidate.original.height
-                    ? `${candidate.original.width}×${candidate.original.height} px`
-                    : candidate.original.durationSec !== undefined
-                      ? formatDuration(candidate.original.durationSec, true)
-                      : ''}
+
+              <div className="text-[10px] flex items-center justify-between gap-2 min-w-0" style={{ color: 'var(--ide-text-muted)' }}>
+                <span className="truncate min-w-0" title={candidate.original.formatInfo}>
+                  {candidate.original.formatInfo ||
+                    (candidate.original.width && candidate.original.height
+                      ? `${candidate.original.width}×${candidate.original.height} px`
+                      : candidate.original.mimeType)}
                 </span>
-                <span>Space: {Math.round(origFit.projectedPercent)}% full</span>
+                <span className="whitespace-nowrap flex-shrink-0">
+                  Space: {Math.round(origFit.projectedPercent)}%
+                </span>
               </div>
             </div>
 
-            <div className="flex items-center justify-center">
+            <div className="flex items-center justify-center flex-shrink-0">
               <ArrowRight className="w-4 h-4 text-emerald-500" />
             </div>
 
             {/* Optimized Card */}
             <div
-              className={`px-3 py-2 rounded-lg border-2 space-y-0.5 ${
+              className={`min-w-0 overflow-hidden px-3 py-2 rounded-lg border-2 space-y-1 ${
                 !optFit.fits
                   ? 'border-red-500/70 bg-red-500/5'
-                  : 'border-emerald-500/70 bg-emerald-500/5'
+                  : isUsingAsIsDefault
+                    ? 'border-blue-500/60 bg-blue-500/5'
+                    : 'border-emerald-500/70 bg-emerald-500/5'
               }`}
             >
-              <div className="flex items-center justify-between gap-1">
-                <span className="text-[10px] font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-400">
-                  Optimized Output
+              <div className="flex items-center justify-between gap-1 min-w-0">
+                <span
+                  className={`text-[10px] font-semibold uppercase tracking-wide flex-shrink-0 ${
+                    isUsingAsIsDefault
+                      ? 'text-blue-700 dark:text-blue-400'
+                      : 'text-emerald-700 dark:text-emerald-400'
+                  }`}
+                >
+                  {isUsingAsIsDefault ? 'Ready As-Is' : 'Optimized Output'}
                 </span>
                 {isReencoding ? (
-                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-blue-600 dark:text-blue-400">
+                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-blue-600 dark:text-blue-400 flex-shrink-0">
                     <Loader2 className="w-3 h-3 animate-spin" />
                     <span>Updating...</span>
                   </span>
+                ) : isUsingAsIsDefault ? (
+                  <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-blue-600 text-white flex-shrink-0">
+                    No Change Needed
+                  </span>
                 ) : savedBytes > 0 ? (
-                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-600 text-white">
+                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-600 text-white flex-shrink-0">
                     -{savedPercent}%
                   </span>
                 ) : (
-                  <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-amber-500 text-white">
+                  <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-amber-500 text-white flex-shrink-0">
                     {savedBytes === 0 ? 'Same size' : `+${Math.abs(savedPercent)}%`}
                   </span>
                 )}
               </div>
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="text-sm font-bold text-emerald-700 dark:text-emerald-400">
+
+              <div className="flex items-baseline justify-between gap-2 min-w-0">
+                <span
+                  className={`text-sm font-bold whitespace-nowrap flex-shrink-0 ${
+                    isUsingAsIsDefault
+                      ? 'text-blue-700 dark:text-blue-400'
+                      : 'text-emerald-700 dark:text-emerald-400'
+                  }`}
+                >
                   {formatByteSize(liveOptimized.size)}
                 </span>
-                <span className="font-mono text-[10px] truncate" title={liveOptimized.name} style={{ color: 'var(--ide-text-muted)' }}>
+                <span
+                  className="font-mono text-[10px] truncate min-w-0"
+                  title={liveOptimized.name}
+                  style={{ color: 'var(--ide-text-muted)' }}
+                >
                   {liveOptimized.name}
                 </span>
               </div>
-              <div className="text-[10px] flex items-center justify-between gap-1 flex-wrap" style={{ color: 'var(--ide-text-muted)' }}>
-                <span>{liveOptimized.summary}</span>
-                <span className={!optFit.fits ? 'text-red-600 dark:text-red-400 font-semibold' : ''}>
-                  Space: {Math.round(optFit.projectedPercent)}% full
+
+              <div className="text-[10px] flex items-center justify-between gap-2 min-w-0" style={{ color: 'var(--ide-text-muted)' }}>
+                <span className="truncate min-w-0" title={liveOptimized.summary}>
+                  {liveOptimized.summary}
+                </span>
+                <span
+                  className={`whitespace-nowrap flex-shrink-0 ${
+                    !optFit.fits ? 'text-red-600 dark:text-red-400 font-semibold' : ''
+                  }`}
+                >
+                  Space: {Math.round(optFit.projectedPercent)}%
                 </span>
               </div>
             </div>
@@ -463,14 +517,40 @@ export const MediaOptimizeModal: React.FC<MediaOptimizeModalProps> = ({
                   </button>
                 </div>
 
-                {imageViewMode === 'preview' && (
+                {imageViewMode === 'preview' && !isUsingAsIsDefault && (
                   <button
                     type="button"
-                    onPointerDown={() => setCompareOriginalImage(true)}
-                    onPointerUp={() => setCompareOriginalImage(false)}
-                    onPointerLeave={() => setCompareOriginalImage(false)}
-                    className="px-2 py-1 rounded border text-[11px] hover:bg-black/5 dark:hover:bg-white/10 select-none cursor-pointer"
-                    style={{ borderColor: 'var(--ide-border)', color: 'var(--ide-text-muted)' }}
+                    onPointerDown={(e) => {
+                      e.preventDefault();
+                      try {
+                        e.currentTarget.setPointerCapture(e.pointerId);
+                      } catch {
+                        // ignore if synthetic pointer
+                      }
+                      setCompareOriginalImage(true);
+                    }}
+                    onPointerUp={(e) => {
+                      try {
+                        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                          e.currentTarget.releasePointerCapture(e.pointerId);
+                        }
+                      } catch {
+                        // ignore
+                      }
+                      setCompareOriginalImage(false);
+                    }}
+                    onPointerCancel={() => setCompareOriginalImage(false)}
+                    onLostPointerCapture={() => setCompareOriginalImage(false)}
+                    className={`min-w-[162px] text-center px-2.5 py-1 rounded border text-[11px] font-medium select-none cursor-pointer transition-colors ${
+                      compareOriginalImage
+                        ? 'bg-amber-500/15 border-amber-500 text-amber-800 dark:text-amber-300'
+                        : 'hover:bg-black/5 dark:hover:bg-white/10'
+                    }`}
+                    style={
+                      !compareOriginalImage
+                        ? { borderColor: 'var(--ide-border)', color: 'var(--ide-text-muted)' }
+                        : undefined
+                    }
                   >
                     {compareOriginalImage ? 'Showing Original' : 'Hold to Compare Original'}
                   </button>
@@ -480,9 +560,8 @@ export const MediaOptimizeModal: React.FC<MediaOptimizeModalProps> = ({
               {/* Image Preview OR Interactive Crop Canvas */}
               {imageViewMode === 'preview' ? (
                 <div
-                  className="relative rounded-lg border p-3 flex items-center justify-center overflow-hidden"
+                  className="relative h-[244px] rounded-lg border p-3 flex items-center justify-center overflow-hidden"
                   style={{
-                    minHeight: '190px',
                     borderColor: 'var(--ide-border)',
                     backgroundImage:
                       'linear-gradient(45deg, rgba(148,163,184,0.16) 25%, transparent 25%), linear-gradient(-45deg, rgba(148,163,184,0.16) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, rgba(148,163,184,0.16) 75%), linear-gradient(-45deg, transparent 75%, rgba(148,163,184,0.16) 75%)',
@@ -493,7 +572,7 @@ export const MediaOptimizeModal: React.FC<MediaOptimizeModalProps> = ({
                   <img
                     src={compareOriginalImage ? candidate.original.dataUrl : liveOptimized.dataUrl}
                     alt="Image optimization preview"
-                    className="max-w-full max-h-[220px] object-contain rounded shadow-xs"
+                    className="max-w-full max-h-[218px] object-contain rounded shadow-xs"
                   />
                   <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded bg-black/65 text-white font-mono text-[10px]">
                     {compareOriginalImage
@@ -820,7 +899,7 @@ export const MediaOptimizeModal: React.FC<MediaOptimizeModalProps> = ({
             </div>
           )}
 
-          {/* Warnings / Decline confirmation */}
+          {/* Warnings / Status Banner */}
           {!isReencoding && !canUseOptimized ? (
             <div className="p-3 rounded-lg bg-red-50 text-red-800 border border-red-200 dark:bg-red-500/15 dark:text-red-200 dark:border-red-500/40 flex items-start gap-2">
               <Ban className="w-4 h-4 flex-shrink-0 mt-0.5 text-red-500" />
@@ -840,7 +919,15 @@ export const MediaOptimizeModal: React.FC<MediaOptimizeModalProps> = ({
                 <strong>{formatByteSize(storageBreakdown.remainingBytes + replacedStorageBytes)}</strong> is left. Use <strong>Optimize &amp; Upload</strong> so your project can still be saved.
               </div>
             </div>
-          ) : confirmingDecline ? (
+          ) : isUsingAsIsDefault ? (
+            <div className="p-2.5 rounded-lg bg-blue-50 text-blue-900 border border-blue-200 dark:bg-blue-500/15 dark:text-blue-200 dark:border-blue-500/40 flex items-start gap-2 text-[11px]">
+              <Check className="w-3.5 h-3.5 flex-shrink-0 mt-0.5 text-blue-500" />
+              <span>
+                <strong>Already compact — no optimization needed!</strong> Click <strong>Upload As-Is</strong> to keep the original untouched, or use the{' '}
+                {isImage ? 'crop, size, and quality controls' : 'trim and quality controls'} above to customize it.
+              </span>
+            </div>
+          ) : !candidate.needsOptimization ? null : confirmingDecline ? (
             <div className="p-3 rounded-lg bg-red-50 text-red-900 border border-red-300 dark:bg-red-500/15 dark:text-red-200 dark:border-red-500/40">
               <div className="flex items-start gap-2">
                 <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5 text-red-500" />
@@ -881,7 +968,42 @@ export const MediaOptimizeModal: React.FC<MediaOptimizeModalProps> = ({
           </button>
 
           <div className="flex items-center gap-2">
-            {confirmingDecline ? (
+            {isUsingAsIsDefault ? (
+              <button
+                type="button"
+                onClick={onKeepOriginal}
+                disabled={!canKeepOriginal}
+                className="px-3.5 py-1.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                <Check className="w-3.5 h-3.5" />
+                <span>Upload As-Is ({formatByteSize(candidate.original.size)})</span>
+              </button>
+            ) : !candidate.needsOptimization ? (
+              <>
+                <button
+                  type="button"
+                  onClick={onKeepOriginal}
+                  disabled={!canKeepOriginal}
+                  className="px-3 py-1.5 rounded-md border text-xs font-medium hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                  style={{ borderColor: 'var(--ide-border)' }}
+                >
+                  Upload Original ({formatByteSize(candidate.original.size)})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onAcceptOptimized(liveOptimized)}
+                  disabled={!canUseOptimized}
+                  className="px-3.5 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  {isReencoding ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Check className="w-3.5 h-3.5" />
+                  )}
+                  <span>Apply &amp; Upload ({formatByteSize(liveOptimized.size)})</span>
+                </button>
+              </>
+            ) : confirmingDecline ? (
               <>
                 <button
                   type="button"

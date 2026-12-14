@@ -4,10 +4,14 @@ import {
   BROWSER_STORAGE_LIMIT_BYTES,
   calculateStorageBreakdown,
   canFitInStorage,
+  clearVpAppStorageKeys,
+  deleteBrowserStorageKey,
   estimateBase64DataUrlBytes,
   estimateDataUrlDecodedBytes,
   estimateStringStorageBytes,
   formatByteSize,
+  listOtherBrowserStorageEntries,
+  SLOTS_STORAGE_KEY,
 } from './storageQuota';
 
 function makeProject(overrides: Partial<VPProject> = {}): VPProject {
@@ -101,14 +105,20 @@ describe('storageQuota', () => {
     const b = calculateStorageBreakdown(project, null, {
       limitBytes: 1_000_000,
       overrideOtherSlotsBytes: 200_000,
+      overrideOtherBrowserDataBytes: 84,
     });
 
     expect(b.resourcesBytes).toBeGreaterThan(100_000);
     expect(b.embeddedMediaBytes).toBe(embDataUrl.length);
     expect(b.otherSlotsBytes).toBe(200_000);
+    expect(b.otherBrowserDataBytes).toBe(84);
     expect(b.projectCodeBytes).toBeGreaterThan(0);
     expect(b.totalUsedBytes).toBe(
-      b.resourcesBytes + b.embeddedMediaBytes + b.projectCodeBytes + b.otherSlotsBytes
+      b.resourcesBytes +
+        b.embeddedMediaBytes +
+        b.projectCodeBytes +
+        b.otherSlotsBytes +
+        b.otherBrowserDataBytes
     );
     expect(b.isFull).toBe(false);
     expect(b.status).toBe('ok');
@@ -159,5 +169,50 @@ describe('storageQuota', () => {
     // Replacing a 500 KB existing embedded image frees its space first
     const fitsWithReplace = canFitInStorage(breakdown, 800_000, 500_000);
     expect(fitsWithReplace.fits).toBe(true);
+  });
+
+  it('lists, classifies, and safely deletes non-slot browser storage keys', () => {
+    const store = new Map<string, string>([
+      [SLOTS_STORAGE_KEY, '[]'],
+      ['vp_app_pet_score', '120'],
+      ['other_site_pref', '{"theme":"dark"}'],
+    ]);
+    const mockStorage = {
+      get length() {
+        return store.size;
+      },
+      key(i: number) {
+        return Array.from(store.keys())[i] ?? null;
+      },
+      getItem(k: string) {
+        return store.get(k) ?? null;
+      },
+      removeItem(k: string) {
+        store.delete(k);
+      },
+    };
+    (globalThis as any).localStorage = mockStorage;
+
+    try {
+      const entries = listOtherBrowserStorageEntries();
+      expect(entries.map((e) => e.key).sort()).toEqual(['other_site_pref', 'vp_app_pet_score']);
+      expect(entries.find((e) => e.key === 'vp_app_pet_score')?.category).toBe('vp-app');
+      expect(entries.find((e) => e.key === 'other_site_pref')?.category).toBe('other-site');
+
+      // Guard: refuses to delete saved slots key via generic key remover
+      expect(deleteBrowserStorageKey(SLOTS_STORAGE_KEY)).toBe(false);
+      expect(store.has(SLOTS_STORAGE_KEY)).toBe(true);
+
+      // Clears only vp_app_* keys
+      expect(clearVpAppStorageKeys()).toBe(1);
+      expect(store.has('vp_app_pet_score')).toBe(false);
+      expect(store.has('other_site_pref')).toBe(true);
+
+      // Deletes individual other-site key when requested
+      expect(deleteBrowserStorageKey('other_site_pref')).toBe(true);
+      expect(store.has('other_site_pref')).toBe(false);
+    } finally {
+      delete (globalThis as any).localStorage;
+    }
   });
 });

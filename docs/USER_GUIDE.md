@@ -77,7 +77,7 @@ tips = resources.text("tip.txt")                         # Read embedded text
 
 > **Unified Media Sources**: `Image.src`, `Sound.src` / `Sound.play(...)`, and `Canvas.image(...)` all accept **4 sources** seamlessly: embedded resources (`resources.path("...")`), uploaded PC files (`form.fpc_file.path`), virtual-disk files (`"chart.png"`), or external `https://` URLs!
 
-> **Note — Save Space Limit & Media Optimization**: Browser storage has a limited total quota (**~4.5 MB** shared across all saved projects in your browser), so embedded files cannot be too large — if the space meter reaches 100%, new uploads are paused until you remove unused resources or old saved projects. When uploading large images or audio clips, **we strongly recommend using the default auto-optimization options** (which automatically resize images to fit your form, compress to compact JPG/WebP/MP3, and also let you crop images or trim audio with live preview).
+> **Note — Save Space Limit & Media Optimization**: Browser storage has a limited total quota (**~4.5 MB** shared across all saved projects and app data in your browser), so embedded files cannot be too large — if the space meter reaches 100%, new uploads are paused until you free up space. Every image or audio upload opens the interactive **Media Optimizer**, where you can preview, **crop/resize images**, or **trim audio** — we strongly recommend using the default auto-optimization options for large files (compact JPG/WebP/MP3 sized to fit your form), while already-compact files default to **Upload As-Is**. Click **Manage** on the space bar (or **Browser Storage** in **Projects**) anytime to inspect saved project sizes or clear old `Storage` app data.
 
 ### Third-Party Packages (Package Manager)
 Click the **Package icon** in the **Project Explorer** header (or `+ Add packages...`) to search and add any of the 330+ official Pyodide libraries (`pandas`, `numpy`, `matplotlib`, `pillow`, `scipy`, `sympy`, `scikit-learn`, `beautifulsoup4`, etc.).
@@ -206,6 +206,8 @@ if score > best:
     form.mus_fx.play_effect("win")
 ```
 
+> **Tip — Instant Audio & Music Preview**: Select any **`Sound`** or **`Music`** control in the **Properties Inspector** to preview audio directly without writing code! For **`Music`**, choose `play_note`, `play_melody`, `play_beep`, or `play_effect`, open the built-in **Piano** keyboard to pick notes or compose melodies, click **Play Preview**, and **Copy** the ready-to-use Python snippet straight into your code.
+
 ---
 
 ## 4. Debugging Your Python Code
@@ -222,7 +224,7 @@ if score > best:
 
 ## 5. Saving, Sharing & Exporting
 
-- **Browser Storage (`Save` / `Save As...`)**: Saves named project slots inside your browser's `localStorage` (up to **~4.5 MB** total across all saved slots — check the **Browser Save Space** bar in **Project Resources** anytime, and use the default media compression options when uploading images or audio). Manage slots (open, rename, duplicate, delete) from **Projects** (`Start Window`).
+- **Browser Storage (`Save` / `Save As...`)**: Saves named project slots inside your browser's `localStorage` (up to **~4.5 MB** total across all saved slots and browser data). Manage slots (open, rename, duplicate, delete) from **Projects** (`Start Window`), or open the **Browser Storage Manager** (via **Browser Storage** in **Projects** or **Manage** in **Project Resources**) to inspect each slot's size and clean up hidden `vp_app_*` or other domain storage keys.
 - **Download / Upload `.vpproj`**: Downloads your entire project (forms, nested containers, embedded resources, Python code, shared modules, and package dependencies) as a portable JSON file that can be uploaded on another computer.
 - **Export Standalone `.html`**: Click **Export HTML** to download a single self-contained `.html` file. Double-click it anywhere to run your app directly in a web browser (loads Pyodide and any project packages from CDN). You can choose between **Desktop Window** or **Borderless Card** presentation and configure the **Output Console** initial state (`Auto`, `Always Open`, or `Hidden`) — in all modes, the bottom-right **`>_ Console`** button lets you toggle the Console open or closed anytime.
 

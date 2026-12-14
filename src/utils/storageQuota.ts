@@ -1,4 +1,4 @@
-import { ResourceDef, VPProject } from '../types/project';
+import { ResourceDef, SavedProjectSlot, VPProject } from '../types/project';
 
 /**
  * Safe browser localStorage budget (4.5 MB).
@@ -18,6 +18,7 @@ export interface StorageBreakdown {
   projectCodeBytes: number;
   currentProjectBytes: number;
   otherSlotsBytes: number;
+  otherBrowserDataBytes: number;
   totalUsedBytes: number;
   remainingBytes: number;
   usedPercent: number;
@@ -31,6 +32,13 @@ export interface StorageFitResult {
   projectedPercent: number;
   remainingAfterBytes: number;
   overageBytes: number;
+}
+
+export interface BrowserStorageEntry {
+  key: string;
+  category: 'vp-app' | 'other-site';
+  sizeBytes: number;
+  preview: string;
 }
 
 export function formatByteSize(bytes: number): string {
@@ -177,12 +185,19 @@ export function measureProjectCodeAndMetadataBytes(project: VPProject): number {
 }
 
 /**
- * Measures bytes occupied in localStorage by other saved project slots
- * (excluding the currently opened slot so it isn't double-counted) plus any other keys.
+ * Measures bytes occupied in localStorage separated into:
+ * - otherSlotsBytes: other saved VP Studio project slots (excluding currentSlotId)
+ * - otherBrowserDataBytes: other localStorage keys on the same origin (e.g. vp_app_* Storage controls or sibling sites)
  */
-export function measureOtherLocalStorageBytes(excludeSlotId: string | null): number {
-  if (typeof localStorage === 'undefined') return 0;
-  let total = 0;
+export function measureOtherLocalStorageBreakdown(excludeSlotId: string | null): {
+  otherSlotsBytes: number;
+  otherBrowserDataBytes: number;
+} {
+  if (typeof localStorage === 'undefined') {
+    return { otherSlotsBytes: 0, otherBrowserDataBytes: 0 };
+  }
+  let otherSlotsBytes = 0;
+  let otherBrowserDataBytes = 0;
   try {
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
@@ -194,40 +209,130 @@ export function measureOtherLocalStorageBytes(excludeSlotId: string | null): num
           if (Array.isArray(parsed)) {
             for (const slot of parsed) {
               if (!slot || (excludeSlotId && slot.id === excludeSlotId)) continue;
-              total += estimateStringStorageBytes(JSON.stringify(slot)) + 2;
+              otherSlotsBytes += estimateStringStorageBytes(JSON.stringify(slot)) + 2;
             }
           } else {
-            total += estimateStringStorageBytes(val);
+            otherBrowserDataBytes += estimateStringStorageBytes(val);
           }
         } catch {
-          total += estimateStringStorageBytes(val);
+          otherBrowserDataBytes += estimateStringStorageBytes(val);
         }
       } else {
-        total += estimateStringStorageBytes(key) + estimateStringStorageBytes(val);
+        otherBrowserDataBytes +=
+          estimateStringStorageBytes(key) + estimateStringStorageBytes(val);
       }
+    }
+  } catch {
+    return { otherSlotsBytes: 0, otherBrowserDataBytes: 0 };
+  }
+  return { otherSlotsBytes, otherBrowserDataBytes };
+}
+
+export function measureOtherLocalStorageBytes(excludeSlotId: string | null): number {
+  const { otherSlotsBytes, otherBrowserDataBytes } =
+    measureOtherLocalStorageBreakdown(excludeSlotId);
+  return otherSlotsBytes + otherBrowserDataBytes;
+}
+
+export function estimateSavedSlotBytes(slot: SavedProjectSlot): number {
+  try {
+    return estimateStringStorageBytes(JSON.stringify(slot));
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * Lists all localStorage entries other than VP Studio's saved project slots,
+ * classified into VP Studio app Storage control keys (`vp_app_*`) vs other keys
+ * sharing the same browser domain.
+ */
+export function listOtherBrowserStorageEntries(): BrowserStorageEntry[] {
+  if (typeof localStorage === 'undefined') return [];
+  const entries: BrowserStorageEntry[] = [];
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key || key === SLOTS_STORAGE_KEY) continue;
+      const val = localStorage.getItem(key) ?? '';
+      const sizeBytes = estimateStringStorageBytes(key) + estimateStringStorageBytes(val);
+      const compactVal = val.replace(/\s+/g, ' ').trim();
+      const preview = compactVal.length > 120 ? `${compactVal.slice(0, 120)}…` : compactVal;
+      entries.push({
+        key,
+        category: key.startsWith('vp_app_') ? 'vp-app' : 'other-site',
+        sizeBytes,
+        preview,
+      });
+    }
+  } catch {
+    return [];
+  }
+  return entries.sort((a, b) => b.sizeBytes - a.sizeBytes || a.key.localeCompare(b.key));
+}
+
+export function deleteBrowserStorageKey(key: string): boolean {
+  if (typeof localStorage === 'undefined' || !key || key === SLOTS_STORAGE_KEY) return false;
+  try {
+    localStorage.removeItem(key);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function clearVpAppStorageKeys(): number {
+  if (typeof localStorage === 'undefined') return 0;
+  const toRemove: string[] = [];
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key && key.startsWith('vp_app_')) {
+        toRemove.push(key);
+      }
+    }
+    for (const key of toRemove) {
+      localStorage.removeItem(key);
     }
   } catch {
     return 0;
   }
-  return total;
+  return toRemove.length;
 }
 
 export function calculateStorageBreakdown(
   project: VPProject,
   currentSlotId: string | null,
-  options?: { limitBytes?: number; overrideOtherSlotsBytes?: number }
+  options?: {
+    limitBytes?: number;
+    overrideOtherSlotsBytes?: number;
+    overrideOtherBrowserDataBytes?: number;
+  }
 ): StorageBreakdown {
   const limitBytes = options?.limitBytes ?? BROWSER_STORAGE_LIMIT_BYTES;
   const resourcesBytes = measureProjectResourcesBytes(project);
   const embeddedMediaBytes = measureEmbeddedControlMediaBytes(project);
   const projectCodeBytes = measureProjectCodeAndMetadataBytes(project);
   const currentProjectBytes = resourcesBytes + embeddedMediaBytes + projectCodeBytes;
+
+  const measuredOther =
+    options?.overrideOtherSlotsBytes === undefined ||
+    options?.overrideOtherBrowserDataBytes === undefined
+      ? measureOtherLocalStorageBreakdown(currentSlotId)
+      : { otherSlotsBytes: 0, otherBrowserDataBytes: 0 };
+
   const otherSlotsBytes =
     options?.overrideOtherSlotsBytes !== undefined
       ? Math.max(0, options.overrideOtherSlotsBytes)
-      : measureOtherLocalStorageBytes(currentSlotId);
+      : measuredOther.otherSlotsBytes;
+  const otherBrowserDataBytes =
+    options?.overrideOtherBrowserDataBytes !== undefined
+      ? Math.max(0, options.overrideOtherBrowserDataBytes)
+      : options?.overrideOtherSlotsBytes !== undefined
+        ? 0
+        : measuredOther.otherBrowserDataBytes;
 
-  const totalUsedBytes = currentProjectBytes + otherSlotsBytes;
+  const totalUsedBytes = currentProjectBytes + otherSlotsBytes + otherBrowserDataBytes;
   const remainingBytes = Math.max(0, limitBytes - totalUsedBytes);
   const usedPercent = limitBytes > 0 ? (totalUsedBytes / limitBytes) * 100 : 100;
   const isFull = totalUsedBytes >= limitBytes;
@@ -244,6 +349,7 @@ export function calculateStorageBreakdown(
     projectCodeBytes,
     currentProjectBytes,
     otherSlotsBytes,
+    otherBrowserDataBytes,
     totalUsedBytes,
     remainingBytes,
     usedPercent,

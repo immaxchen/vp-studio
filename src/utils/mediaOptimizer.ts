@@ -5,18 +5,18 @@ import {
 } from './storageQuota';
 
 /** Files above these thresholds (or larger than the form) trigger the interactive optimizer. */
-export const IMAGE_OPTIMIZE_THRESHOLD_BYTES = 120 * 1024; // 120 KB
+export const IMAGE_OPTIMIZE_THRESHOLD_BYTES = 60 * 1024; // 60 KB
 export const DEFAULT_IMAGE_QUALITY = 0.65; // Space-saving default quality (65%)
 export const MIN_IMAGE_DIMENSION = 64;
 export const DEFAULT_FALLBACK_FORM_MAX_DIM = 640;
 
-export const AUDIO_OPTIMIZE_THRESHOLD_BYTES = 120 * 1024; // 120 KB
-export const WAV_OPTIMIZE_THRESHOLD_BYTES = 50 * 1024; // 50 KB
+export const AUDIO_OPTIMIZE_THRESHOLD_BYTES = 30 * 1024; // 30 KB (catches short 128+ kbps clips)
+export const WAV_OPTIMIZE_THRESHOLD_BYTES = 20 * 1024; // 20 KB
 export const MIN_AUDIO_CLIP_SECONDS = 0.2;
 
 /** Minimum savings to trigger prompt when original already fits in storage. */
 export const MIN_SAVINGS_RATIO = 0.1;
-export const MIN_SAVINGS_BYTES = 10 * 1024;
+export const MIN_SAVINGS_BYTES = 5 * 1024;
 
 export interface FormDimensionHint {
   width: number;
@@ -35,6 +35,7 @@ export interface MediaAssetPayload {
   width?: number;
   height?: number;
   durationSec?: number;
+  formatInfo?: string;
 }
 
 /** Normalized crop rectangle in [0, 1] relative to the original image dimensions. */
@@ -144,6 +145,8 @@ export interface OptimizedMediaResult extends MediaAssetPayload {
 
 export interface OptimizationCandidate {
   kind: 'image' | 'audio';
+  /** True when auto-optimization meaningfully shrinks the file or is needed to fit storage. */
+  needsOptimization: boolean;
   original: MediaAssetPayload;
   optimized: OptimizedMediaResult;
   savedBytes: number;
@@ -301,6 +304,176 @@ export function computeSavingsStats(originalBytes: number, optimizedBytes: numbe
   const savedBytes = originalBytes - optimizedBytes;
   const savedPercent = originalBytes > 0 ? Math.round((savedBytes / originalBytes) * 100) : 0;
   return { savedBytes, savedPercent };
+}
+
+// Standard IJG Annex K luminance quantization table (used to estimate JPEG quality %)
+const IJG_LUMA_QUANT = [
+  16, 11, 10, 16, 24, 40, 51, 61, 12, 12, 14, 19, 26, 58, 60, 55,
+  14, 13, 16, 24, 40, 57, 69, 56, 14, 17, 22, 29, 51, 87, 80, 62,
+  18, 22, 37, 56, 68, 109, 103, 77, 24, 35, 55, 64, 81, 104, 113, 92,
+  49, 64, 78, 87, 103, 121, 120, 101, 72, 92, 95, 98, 112, 100, 103, 99,
+];
+
+/**
+ * Estimates JPEG compression quality (1..100) from the luminance DQT table if present.
+ */
+export function estimateJpegQualityFromBytes(bytes: Uint8Array): number | null {
+  if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return null;
+  let pos = 2;
+  const limit = Math.min(bytes.length, 65536);
+  while (pos + 4 < limit) {
+    if (bytes[pos] !== 0xff) {
+      pos++;
+      continue;
+    }
+    const marker = bytes[pos + 1];
+    pos += 2;
+    if (marker === 0xd9 || marker === 0xda) break; // EOI or SOS
+    if (marker === 0x00 || (marker >= 0xd0 && marker <= 0xd8)) continue;
+    if (pos + 2 > limit) break;
+    const segLen = (bytes[pos] << 8) | bytes[pos + 1];
+    if (segLen < 2 || pos + segLen > bytes.length) break;
+
+    if (marker === 0xdb) {
+      // DQT segment
+      let qPos = pos + 2;
+      const qEnd = pos + segLen;
+      while (qPos < qEnd) {
+        const pqTq = bytes[qPos++];
+        const precision = pqTq >> 4;
+        const tableId = pqTq & 0x0f;
+        const tableBytes = precision === 0 ? 64 : 128;
+        if (qPos + tableBytes > qEnd) break;
+        if (tableId === 0 && precision === 0) {
+          let ratioSum = 0;
+          for (let i = 0; i < 64; i++) {
+            ratioSum += (bytes[qPos + i] * 100) / IJG_LUMA_QUANT[i];
+          }
+          const avgScale = ratioSum / 64;
+          const q = avgScale <= 100 ? Math.round(100 - avgScale / 2) : Math.round(5000 / avgScale);
+          return Math.max(1, Math.min(100, q));
+        }
+        qPos += tableBytes;
+      }
+    }
+    pos += segLen;
+  }
+  return null;
+}
+
+/**
+ * Parses the first MP3 frame header to extract exact bitrate (kbps) and sample rate (Hz).
+ */
+export function parseMp3HeaderInfo(
+  bytes: Uint8Array
+): { bitrateKbps: number; sampleRateHz: number; channels: 1 | 2 } | null {
+  let i = 0;
+  // Skip ID3v2 tag if present
+  if (bytes.length > 10 && bytes[0] === 0x49 && bytes[1] === 0x44 && bytes[2] === 0x33) {
+    const tagSize =
+      ((bytes[6] & 0x7f) << 21) |
+      ((bytes[7] & 0x7f) << 14) |
+      ((bytes[8] & 0x7f) << 7) |
+      (bytes[9] & 0x7f);
+    i = 10 + tagSize;
+  }
+
+  const brV1L3 = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 0];
+  const brV2L3 = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160, 0];
+  const srV1 = [44100, 48000, 32000, 0];
+  const srV2 = [22050, 24000, 16000, 0];
+  const srV25 = [11025, 12000, 8000, 0];
+
+  const scanLimit = Math.min(bytes.length - 4, i + 65536);
+  while (i < scanLimit) {
+    if (bytes[i] === 0xff && (bytes[i + 1] & 0xe0) === 0xe0) {
+      const b1 = bytes[i + 1];
+      const b2 = bytes[i + 2];
+      const b3 = bytes[i + 3];
+      const ver = (b1 >> 3) & 3;
+      const layer = (b1 >> 1) & 3;
+      const brIdx = (b2 >> 4) & 0x0f;
+      const srIdx = (b2 >> 2) & 3;
+      const chMode = (b3 >> 6) & 3;
+      if (ver !== 1 && layer === 1 && brIdx > 0 && brIdx < 15 && srIdx < 3) {
+        const bitrateKbps = ver === 3 ? brV1L3[brIdx] : brV2L3[brIdx];
+        const sampleRateHz = ver === 3 ? srV1[srIdx] : ver === 2 ? srV2[srIdx] : srV25[srIdx];
+        if (bitrateKbps > 0 && sampleRateHz > 0) {
+          return {
+            bitrateKbps,
+            sampleRateHz,
+            channels: chMode === 3 ? 1 : 2,
+          };
+        }
+      }
+    }
+    i++;
+  }
+  return null;
+}
+
+export function describeOriginalImageFormat(
+  name: string,
+  mimeType: string,
+  hasAlpha: boolean,
+  jpegQuality: number | null
+): string {
+  const mime = (mimeType || '').toLowerCase();
+  const ext = (name.split('.').pop() || '').toLowerCase();
+  if (mime.includes('jpeg') || ext === 'jpg' || ext === 'jpeg') {
+    return jpegQuality !== null ? `JPG (~${jpegQuality}%)` : 'JPG (Lossy)';
+  }
+  if (mime.includes('png') || ext === 'png') {
+    return hasAlpha ? 'PNG (Lossless, transparent)' : 'PNG (Lossless)';
+  }
+  if (mime.includes('webp') || ext === 'webp') {
+    return hasAlpha ? 'WebP (transparent)' : 'WebP';
+  }
+  if (mime.includes('bmp') || ext === 'bmp') {
+    return 'BMP (Uncompressed)';
+  }
+  if (mime.includes('avif') || ext === 'avif') {
+    return 'AVIF';
+  }
+  return ext ? ext.toUpperCase() : 'Image';
+}
+
+export function describeOriginalAudioFormat(
+  name: string,
+  mimeType: string,
+  fileSizeBytes: number,
+  durationSec: number,
+  channels: number,
+  sampleRateHz: number,
+  mp3Info?: { bitrateKbps: number; sampleRateHz: number; channels: 1 | 2 } | null
+): string {
+  const mime = (mimeType || '').toLowerCase();
+  const ext = (name.split('.').pop() || '').toLowerCase();
+  const chLabel = (mp3Info?.channels ?? channels) === 1 ? 'mono' : 'stereo';
+  const srHz = mp3Info?.sampleRateHz ?? sampleRateHz;
+  const srKhz = srHz > 0 ? `${Number((srHz / 1000).toFixed(1))} kHz` : '';
+
+  const avgKbps =
+    durationSec > 0 ? Math.max(8, Math.round((fileSizeBytes * 8) / (durationSec * 1000))) : 0;
+
+  if (mime.includes('wav') || ext === 'wav') {
+    return `WAV PCM ${chLabel}${srKhz ? ` • ${srKhz}` : ''}`;
+  }
+  if (mime.includes('mpeg') || ext === 'mp3') {
+    const kbps = mp3Info?.bitrateKbps ?? avgKbps;
+    return `MP3 ${kbps > 0 ? `${kbps} kbps ` : ''}${chLabel}${srKhz ? ` • ${srKhz}` : ''}`;
+  }
+  const fmt =
+    mime.includes('ogg') || ext === 'ogg'
+      ? 'OGG'
+      : mime.includes('flac') || ext === 'flac'
+        ? 'FLAC'
+        : mime.includes('mp4') || ext === 'm4a'
+          ? 'M4A'
+          : ext
+            ? ext.toUpperCase()
+            : 'Audio';
+  return `${fmt} ${avgKbps > 0 ? `~${avgKbps} kbps ` : ''}${chLabel}${srKhz ? ` • ${srKhz}` : ''}`;
 }
 
 function readBlobAsDataURL(blob: Blob): Promise<string> {
@@ -464,13 +637,6 @@ async function tryOptimizeImage(
   original.height = origH;
 
   const recommendedMaxDim = computeRecommendedImageMaxDim(origW, origH, formHint);
-  const isLargeFile = file.size >= IMAGE_OPTIMIZE_THRESHOLD_BYTES;
-  const isLargerThanForm = Math.max(origW, origH) > recommendedMaxDim;
-  const exceedsRemaining = original.storageBytes > remainingStorageBytes;
-
-  if (!isLargeFile && !isLargerThanForm && !exceedsRemaining) {
-    return null;
-  }
 
   // Probe alpha on a modest canvas size
   const probeDims = computeTargetDimensions(origW, origH, 384);
@@ -484,6 +650,22 @@ async function tryOptimizeImage(
     !/^image\/jpe?g$/i.test(original.mimeType) &&
     canvasHasTransparency(probeCtx, probeDims.width, probeDims.height);
   const supportsWebp = detectWebpEncodingSupport();
+
+  let jpegQuality: number | null = null;
+  if (/^image\/jpe?g$/i.test(original.mimeType) || /\.jpe?g$/i.test(original.name)) {
+    try {
+      const headBuf = await file.slice(0, 65536).arrayBuffer();
+      jpegQuality = estimateJpegQualityFromBytes(new Uint8Array(headBuf));
+    } catch {
+      jpegQuality = null;
+    }
+  }
+  original.formatInfo = `${origW}×${origH} px • ${describeOriginalImageFormat(
+    original.name,
+    original.mimeType,
+    hasAlpha,
+    jpegQuality
+  )}`;
 
   const source: ImageSourceHandle = {
     img,
@@ -534,21 +716,48 @@ async function tryOptimizeImage(
     }
   }
 
-  if (
-    !shouldOfferOptimization(
-      original.size,
-      optimized.size,
-      original.storageBytes,
-      remainingStorageBytes
-    )
-  ) {
-    return null;
+  const needsOptimization = shouldOfferOptimization(
+    original.size,
+    optimized.size,
+    original.storageBytes,
+    remainingStorageBytes
+  );
+
+  if (!needsOptimization) {
+    // Already compact: still open modal for preview/cropping, defaulting to no changes needed
+    const origFmt: ImageOutputFormat =
+      original.mimeType === 'image/png'
+        ? 'image/png'
+        : original.mimeType === 'image/webp' && supportsWebp
+          ? 'image/webp'
+          : 'image/jpeg';
+    return {
+      kind: 'image',
+      needsOptimization: false,
+      original,
+      optimized: {
+        ...original,
+        summary: 'No changes needed (already compact)',
+      },
+      savedBytes: 0,
+      savedPercent: 0,
+      imageSession: {
+        source,
+        initialOptions: {
+          maxDimension: Math.max(MIN_IMAGE_DIMENSION, origW, origH),
+          quality: DEFAULT_IMAGE_QUALITY,
+          format: origFmt,
+          crop: { ...FULL_CROP },
+        },
+      },
+    };
   }
 
   const { savedBytes, savedPercent } = computeSavingsStats(original.size, optimized.size);
 
   return {
     kind: 'image',
+    needsOptimization: true,
     original,
     optimized,
     savedBytes,
@@ -704,25 +913,17 @@ async function tryOptimizeAudio(
 ): Promise<OptimizationCandidate | null> {
   if (typeof window === 'undefined') return null;
 
-  const isWav = original.mimeType.includes('wav') || /\.wav$/i.test(original.name);
-  const isLargeFile =
-    file.size >= AUDIO_OPTIMIZE_THRESHOLD_BYTES ||
-    (isWav && file.size >= WAV_OPTIMIZE_THRESHOLD_BYTES);
-  const exceedsRemaining = original.storageBytes > remainingStorageBytes;
-
-  if (!isLargeFile && !exceedsRemaining) {
-    return null;
-  }
-
   const AudioCtx =
     window.AudioContext ||
     (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!AudioCtx) return null;
 
   let decoded: AudioBuffer;
+  let rawBytes: Uint8Array | null = null;
   const audioCtx = new AudioCtx();
   try {
     const arrayBuffer = await file.arrayBuffer();
+    rawBytes = new Uint8Array(arrayBuffer.slice(0, Math.min(arrayBuffer.byteLength, 131072)));
     decoded = await audioCtx.decodeAudioData(arrayBuffer);
   } catch {
     return null;
@@ -733,6 +934,18 @@ async function tryOptimizeAudio(
   const durationSec = decoded.duration;
   if (!Number.isFinite(durationSec) || durationSec <= 0) return null;
   original.durationSec = durationSec;
+
+  const isMp3 = original.mimeType.includes('mpeg') || /\.mp3$/i.test(original.name);
+  const mp3Info = isMp3 && rawBytes ? parseMp3HeaderInfo(rawBytes) : null;
+  original.formatInfo = describeOriginalAudioFormat(
+    original.name,
+    original.mimeType,
+    file.size,
+    durationSec,
+    decoded.numberOfChannels,
+    decoded.sampleRate,
+    mp3Info
+  );
 
   const source: AudioSourceHandle = {
     buffer: decoded,
@@ -752,21 +965,37 @@ async function tryOptimizeAudio(
   const optimized = await renderOptimizedAudio(source, initialOptions);
   if (!optimized) return null;
 
-  if (
-    !shouldOfferOptimization(
-      original.size,
-      optimized.size,
-      original.storageBytes,
-      remainingStorageBytes
-    )
-  ) {
-    return null;
+  const needsOptimization = shouldOfferOptimization(
+    original.size,
+    optimized.size,
+    original.storageBytes,
+    remainingStorageBytes
+  );
+
+  if (!needsOptimization) {
+    // Already compact: still open modal for waveform preview/trimming, defaulting to no changes needed
+    return {
+      kind: 'audio',
+      needsOptimization: false,
+      original,
+      optimized: {
+        ...original,
+        summary: 'No changes needed (already compact)',
+      },
+      savedBytes: 0,
+      savedPercent: 0,
+      audioSession: {
+        source,
+        initialOptions,
+      },
+    };
   }
 
   const { savedBytes, savedPercent } = computeSavingsStats(original.size, optimized.size);
 
   return {
     kind: 'audio',
+    needsOptimization: true,
     original,
     optimized,
     savedBytes,

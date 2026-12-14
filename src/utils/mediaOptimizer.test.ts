@@ -7,6 +7,8 @@ import {
   computeSavingsStats,
   computeTargetDimensions,
   DEFAULT_IMAGE_QUALITY,
+  describeOriginalAudioFormat,
+  describeOriginalImageFormat,
   formatDuration,
   FULL_CROP,
   isCropped,
@@ -97,5 +99,23 @@ describe('mediaOptimizer helpers', () => {
     expect(formatDuration(125)).toBe('2:05');
     expect(formatDuration(12.4, true)).toBe('0:12.4');
     expect(computeSavingsStats(1000, 250)).toEqual({ savedBytes: 750, savedPercent: 75 });
+  });
+
+  it('describes original image and audio formats with quality/bitrate info', () => {
+    expect(describeOriginalImageFormat('pic.png', 'image/png', false, null)).toBe('PNG (Lossless)');
+    expect(describeOriginalImageFormat('sprite.png', 'image/png', true, null)).toBe(
+      'PNG (Lossless, transparent)'
+    );
+    expect(describeOriginalImageFormat('photo.jpg', 'image/jpeg', false, 88)).toBe('JPG (~88%)');
+    expect(
+      describeOriginalAudioFormat('speech.mp3', 'audio/mpeg', 84672, 5.29, 1, 16000, {
+        bitrateKbps: 128,
+        sampleRateHz: 16000,
+        channels: 1,
+      })
+    ).toBe('MP3 128 kbps mono • 16 kHz');
+    expect(describeOriginalAudioFormat('bgm.wav', 'audio/wav', 882000, 5, 2, 44100)).toBe(
+      'WAV PCM stereo • 44.1 kHz'
+    );
   });
 });

@@ -12,7 +12,7 @@ A 100% browser-based visual Python IDE inspired by **Visual Studio** and **[WebV
 ## Major Features
 
 - **Visual Form Designer & True Containers**: Drag-and-drop **25 controls** across Common, Input (including `FilePicker`), Visual/Containers (true parent-child **`GroupBox`** with auto-grouped `RadioButton`s, **`Panel`** with `auto_scroll`, multi-page **`TabControl`**, 2D **`Canvas`** with pixel & PNG export), Data (`Table`, live SVG `Chart`), and System (`Timer`, Scratch-style **`Sound`** audio player + **`Music`** synth/melody player, `Storage`). Includes dot grid, snap-to-grid, alignment guides, 8-handle resize, drag-in/out reparenting, and collapsible container trees.
-- **Idiomatic Python 3.12 (`vp` SDK) + Package Manager + Project Resources**: Runs full CPython via CDN **Pyodide** with a **Package Manager** (330+ Pyodide libraries like `pandas`, `numpy`, `matplotlib`, `pillow`, `scipy`) and **Embedded Project Resources** (`resources.path()`, `resources.text()`, `resources.bytes()`). Uses clean `snake_case` properties, `@form.btn_add.on_click` decorators, reactive Python lists, `upload_file()` / `download_file()` + virtual disk I/O, unified media resolution for `Image`/`Sound`/`Canvas`, `async def` + `await sleep(...)`, multi-form navigation, and shared `.py` modules.
+- **Idiomatic Python 3.12 (`vp` SDK) + Package Manager + Project Resources & Media Optimizer**: Runs full CPython via CDN **Pyodide** with a **Package Manager** (330+ Pyodide libraries like `pandas`, `numpy`, `matplotlib`, `pillow`, `scipy`) and **Embedded Project Resources** (`resources.path()`, `resources.text()`, `resources.bytes()`) featuring a Google Drive-style **Browser Save Space** quota bar, **Browser Storage Manager**, interactive **Image/Audio Optimizer** (form-aware resize, crop, waveform trim, JPG/WebP/MP3 compression & live preview), and **Sound/Music Property Inspector previews** (with built-in **Piano** note/melody composer & copyable Python snippets). Uses clean `snake_case` properties, `@form.btn_add.on_click` decorators, reactive Python lists, `upload_file()` / `download_file()` + virtual disk I/O, unified media resolution for `Image`/`Sound`/`Canvas`, `async def` + `await sleep(...)`, multi-form navigation, and shared `.py` modules.
 - **Beginner-Friendly Coding Habits**:
   - **Prompt-to-Name & Smart Rename**: Prompts for meaningful `snake_case` names on placement and automatically refactors `form.<name>` references in code on rename.
   - **Format Document & Live IntelliSense**: Built-in PEP 8 Python formatter (`Shift+Alt+F`), Auto-Import, local variable/function & f-string `{...}` autocomplete, plus live `inspect`-backed completions for stdlib & installed packages (e.g. `import pandas as pd` → `pd.read_csv`).
@@ -109,8 +109,10 @@ src/
 ├── utils/
 │   ├── codeGen.ts              # Identifier validation, auto-import, event scaffolder, smart rename
 │   ├── pythonFormatter.ts      # Safe PEP 8 Python formatter (Shift+Alt+F & Format button)
+│   ├── storageQuota.ts         # Browser localStorage quota breakdown, fit checks & cleanup helpers
+│   ├── mediaOptimizer.ts       # Client-side image crop/resize/JPG/WebP & lazy MP3 audio trim/encoder
 │   └── monacoConfig.ts         # CDN Monaco loader, Formatter & IntelliSense (form.*, locals, f-strings, pkgs, resources)
-└── components/                 # IDE layout, Designer, Monaco host, Inspector, Console, PackageManager, ResourceManager & Modals
+└── components/                 # IDE layout, Designer, Monaco host, Inspector (with Sound/Music Piano preview), Console, Resource/Storage/Optimize Modals
 ```
 
 ### How to Add a New Control

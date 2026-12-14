@@ -100,6 +100,9 @@ interface ProjectStoreState {
   showPackageModal: boolean;
   showResourceModal: boolean;
   selectedResourceId: string | null;
+  showBrowserStorageModal: boolean;
+  browserStorageTab: 'slots' | 'data';
+  storageRevision: number;
 
   // Helpers
   getActiveForm: () => FormDef | null;
@@ -195,6 +198,8 @@ interface ProjectStoreState {
   setShowHelpModal: (v: boolean) => void;
   setShowPackageModal: (v: boolean) => void;
   setShowResourceModal: (v: boolean, focusResourceId?: string | null) => void;
+  setShowBrowserStorageModal: (v: boolean, initialTab?: 'slots' | 'data') => void;
+  bumpStorageRevision: () => void;
 
   // Runtime & Debug
   setPyodideStatus: (status: 'idle' | 'loading' | 'ready' | 'error', error?: string | null) => void;
@@ -246,6 +251,9 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
   showPackageModal: false,
   showResourceModal: false,
   selectedResourceId: null,
+  showBrowserStorageModal: false,
+  browserStorageTab: 'slots',
+  storageRevision: 0,
 
   getActiveForm: () => {
     const { project, activeDocument } = get();
@@ -910,6 +918,12 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
   setShowPackageModal: (v) => set({ showPackageModal: v }),
   setShowResourceModal: (v, focusResourceId = null) =>
     set({ showResourceModal: v, selectedResourceId: v ? focusResourceId : null }),
+  setShowBrowserStorageModal: (v, initialTab) =>
+    set((s) => ({
+      showBrowserStorageModal: v,
+      browserStorageTab: initialTab ?? s.browserStorageTab,
+    })),
+  bumpStorageRevision: () => set((s) => ({ storageRevision: s.storageRevision + 1 })),
 
   setPyodideStatus: (status, error = null) => set({ pyodideStatus: status, pyodideError: error }),
   setRunState: (isRunning, isDebugging = false) =>

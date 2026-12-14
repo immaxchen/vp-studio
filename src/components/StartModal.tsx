@@ -10,6 +10,7 @@ import {
   Upload,
   Clock,
   FilePlus2,
+  HardDrive,
 } from 'lucide-react';
 import {
   deleteSavedSlot,
@@ -22,6 +23,11 @@ import {
 import { useProjectStore } from '../store/useProjectStore';
 import { STARTER_TEMPLATES } from '../templates';
 import { SavedProjectSlot } from '../types/project';
+import {
+  calculateStorageBreakdown,
+  estimateSavedSlotBytes,
+  formatByteSize,
+} from '../utils/storageQuota';
 
 function formatRelativeTime(iso: string): string {
   try {
@@ -40,9 +46,14 @@ function formatRelativeTime(iso: string): string {
 export const StartModal: React.FC = () => {
   const showStartModal = useProjectStore((s) => s.showStartModal);
   const setShowStartModal = useProjectStore((s) => s.setShowStartModal);
+  const setShowBrowserStorageModal = useProjectStore((s) => s.setShowBrowserStorageModal);
+  const storageRevision = useProjectStore((s) => s.storageRevision);
+  const bumpStorageRevision = useProjectStore((s) => s.bumpStorageRevision);
+  const project = useProjectStore((s) => s.project);
+  const currentSlotId = useProjectStore((s) => s.currentSlotId);
   const loadProject = useProjectStore((s) => s.loadProject);
   const isDirty = useProjectStore((s) => s.isDirty);
-  const currentProjectName = useProjectStore((s) => s.project.name);
+  const currentProjectName = project.name;
   const appendConsole = useProjectStore((s) => s.appendConsole);
 
   const [slots, setSlots] = useState<SavedProjectSlot[]>([]);
@@ -52,11 +63,16 @@ export const StartModal: React.FC = () => {
     if (showStartModal) {
       setSlots(listSavedSlots());
     }
-  }, [showStartModal]);
+  }, [showStartModal, storageRevision]);
 
   if (!showStartModal) return null;
 
   const hasSaved = slots.length > 0;
+  const storageBreakdown = calculateStorageBreakdown(project, currentSlotId);
+  const storagePctLabel =
+    storageBreakdown.usedPercent < 1 && storageBreakdown.totalUsedBytes > 0
+      ? '< 1%'
+      : `${Math.round(storageBreakdown.usedPercent)}%`;
 
   const confirmDiscardIfDirty = (targetLabel: string): boolean => {
     if (!isDirty) return true;
@@ -93,6 +109,7 @@ export const StartModal: React.FC = () => {
     try {
       duplicateSavedSlot(slot.id);
       setSlots(listSavedSlots());
+      bumpStorageRevision();
     } catch (err: any) {
       window.alert(err?.message || 'Browser storage is full! Delete old saved projects first.');
     }
@@ -101,6 +118,7 @@ export const StartModal: React.FC = () => {
   const handleDeleteSlot = (slot: SavedProjectSlot) => {
     if (!window.confirm(`Delete saved project "${slot.name}" from browser storage?`)) return;
     setSlots(deleteSavedSlot(slot.id));
+    bumpStorageRevision();
   };
 
   const handleUploadVpProj = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -127,21 +145,47 @@ export const StartModal: React.FC = () => {
 
   const savedSection = (
     <section className="space-y-2.5">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="flex items-center gap-2">
           <FolderOpen className="w-4 h-4 text-amber-500" />
           <h3 className="font-semibold text-sm">
             My Saved Projects ({slots.length})
           </h3>
         </div>
-        <button
-          onClick={() => fileInputRef.current?.click()}
-          className="px-2.5 py-1 rounded-md border text-xs font-medium flex items-center gap-1.5 hover:bg-blue-500/10 text-blue-600 dark:text-blue-400"
-          style={{ borderColor: 'var(--ide-border)' }}
-        >
-          <Upload className="w-3.5 h-3.5" />
-          <span>Import .vpproj File</span>
-        </button>
+        <div className="flex items-center gap-1.5">
+          <button
+            onClick={() =>
+              setShowBrowserStorageModal(
+                true,
+                slots.length === 0 && storageBreakdown.otherBrowserDataBytes > 0 ? 'data' : 'slots'
+              )
+            }
+            title="Manage Browser Storage (saved projects & hidden app/domain data)"
+            className={`px-2.5 py-1 rounded-md border text-xs font-medium flex items-center gap-1.5 cursor-pointer ${
+              storageBreakdown.isFull
+                ? 'bg-red-500/15 border-red-400 text-red-600 dark:text-red-300'
+                : storageBreakdown.status === 'warning' || storageBreakdown.status === 'danger'
+                  ? 'bg-amber-500/15 border-amber-400 text-amber-800 dark:text-amber-300'
+                  : 'hover:bg-black/5 dark:hover:bg-white/10'
+            }`}
+            style={
+              storageBreakdown.status === 'ok'
+                ? { borderColor: 'var(--ide-border)', color: 'var(--ide-text-muted)' }
+                : undefined
+            }
+          >
+            <HardDrive className="w-3.5 h-3.5" />
+            <span>Browser Storage ({storagePctLabel})</span>
+          </button>
+          <button
+            onClick={() => fileInputRef.current?.click()}
+            className="px-2.5 py-1 rounded-md border text-xs font-medium flex items-center gap-1.5 hover:bg-blue-500/10 text-blue-600 dark:text-blue-400 cursor-pointer"
+            style={{ borderColor: 'var(--ide-border)' }}
+          >
+            <Upload className="w-3.5 h-3.5" />
+            <span>Import .vpproj File</span>
+          </button>
+        </div>
       </div>
 
       {slots.length === 0 ? (
@@ -170,6 +214,7 @@ export const StartModal: React.FC = () => {
                 <div className="mt-1 flex items-center gap-2 text-[11px]" style={{ color: 'var(--ide-text-muted)' }}>
                   <span>{slot.formCount} form{slot.formCount > 1 ? 's' : ''}</span>
                   {slot.moduleCount > 0 && <span>• {slot.moduleCount} module(s)</span>}
+                  <span>• {formatByteSize(estimateSavedSlotBytes(slot))}</span>
                 </div>
               </div>
 

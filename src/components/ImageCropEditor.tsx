@@ -164,11 +164,10 @@ export const ImageCropEditor: React.FC<ImageCropEditorProps> = ({
 
       {/* Interactive image frame */}
       <div
-        className="rounded-lg border p-2 flex items-center justify-center overflow-hidden select-none"
+        className="h-[244px] rounded-lg border p-2 flex items-center justify-center overflow-hidden select-none"
         style={{
           backgroundColor: 'var(--ide-surface-alt)',
           borderColor: 'var(--ide-border)',
-          minHeight: '180px',
         }}
       >
         <div ref={frameRef} className="relative inline-block leading-none touch-none">
@@ -176,7 +175,7 @@ export const ImageCropEditor: React.FC<ImageCropEditorProps> = ({
             src={src}
             alt="Crop source"
             draggable={false}
-            className="block max-w-full max-h-[220px] object-contain pointer-events-none select-none"
+            className="block max-w-full max-h-[218px] object-contain pointer-events-none select-none"
           />
 
           {/* Dimmed exterior masks */}

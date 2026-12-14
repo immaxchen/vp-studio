@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { BrowserStorageModal } from './components/BrowserStorageModal';
 import { CodeEditor } from './components/CodeEditor';
 import { ConsolePanel } from './components/ConsolePanel';
 import { ExportHtmlModal } from './components/ExportHtmlModal';
@@ -416,6 +417,7 @@ export const App: React.FC = () => {
       <ExportHtmlModal />
       <PackageManagerModal />
       <ResourceManagerModal />
+      <BrowserStorageModal />
       <HelpModal />
     </div>
   );
