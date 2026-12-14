@@ -401,7 +401,7 @@ export const ResourceManagerModal: React.FC = () => {
                 className={`w-full py-1.5 px-3 rounded-md text-xs font-semibold flex items-center justify-center gap-1.5 ${
                   storageBreakdown.isFull
                     ? 'bg-red-500/15 text-red-600 dark:text-red-300 border border-red-400/40 cursor-not-allowed'
-                    : 'bg-blue-600 hover:bg-blue-700 text-white cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed'
+                    : 'bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed'
                 }`}
               >
                 {storageBreakdown.isFull ? (
