@@ -1087,6 +1087,8 @@ async function mountVpApp({
         el.className = 'vp-ctrl';
     }
 
+    el.dataset.vpCtrlName = cdef.name;
+    el.dataset.vpCtrlType = cdef.type;
     el.style.zIndex = String(cdef.zIndex ?? 1);
     const state = { def: cdef, el, props };
     applyControlProps(formState, state);
@@ -1132,6 +1134,7 @@ async function mountVpApp({
   for (const fdef of project.forms) {
     const surfaceEl = document.createElement('div');
     surfaceEl.className = 'vp-rt-surface';
+    surfaceEl.dataset.vpRuntimeSurface = fdef.name;
     surfaceEl.style.width = `${fdef.width}px`;
     surfaceEl.style.height = `${fdef.height}px`;
     surfaceEl.style.backgroundColor = fdef.bgColor || '#f8fafc';

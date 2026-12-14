@@ -28,9 +28,11 @@ A 100% browser-based visual Python IDE inspired by **Visual Studio** and **[WebV
 
 ```bash
 npm install
-npm run dev       # Start local dev server (http://localhost:5173)
-npm test          # Run Vitest unit tests
-npm run build     # Type-check and build static dist/
+npm run dev                   # Start local dev server (http://localhost:5173)
+npm test                      # Run Vitest unit & layout consistency tests
+npx playwright install chromium  # One-time browser setup for E2E tests
+npm run test:e2e              # Run Playwright Designer vs Run/Debug layout parity E2E tests
+npm run build                 # Type-check and build static dist/
 ```
 
 ### GitHub Pages Deployment
@@ -113,12 +115,16 @@ src/
 │   ├── mediaOptimizer.ts       # Client-side image crop/resize/JPG/WebP & lazy MP3 audio trim/encoder
 │   └── monacoConfig.ts         # CDN Monaco loader, Formatter & IntelliSense (form.*, locals, f-strings, pkgs, resources)
 └── components/                 # IDE layout, Designer, Monaco host, Inspector (with Sound/Music Piano preview), Console, Resource/Storage/Optimize Modals
+e2e/
+└── layout-consistency.spec.ts  # Offline Playwright E2E verifying Designer vs Run/Debug coordinate parity across all controls
 ```
 
 ### How to Add a New Control
 
 Adding a new control touches 4 well-scoped places:
-1. **Schema & Metadata**: Add the new type union member in `src/types/project.ts` and register its defaults, properties, events, and methods in `src/controls/registry.ts` (this automatically wires Toolbox, NameControlModal, PropertyInspector, and Monaco IntelliSense).
+1. **Schema & Metadata**: Add the new type union member in `src/types/project.ts` and register its defaults, properties, events, and methods in `src/controls/registry.ts` (this automatically wires Toolbox, NameControlModal, PropertyInspector, Monaco IntelliSense, and the registry-driven consistency tests).
 2. **Toolbox Icon & Design Preview**: Add its icon in `src/components/Toolbox.tsx` and design-time preview in `src/controls/renderPreview.tsx`.
 3. **Runtime Renderer**: Add its live DOM element creation and property update cases in `src/runtime/runtimeEngine.js` (and `callControlMethod` if it has custom methods).
 4. **Python Proxy (if custom methods needed)**: Add a `ControlProxy` subclass in `src/runtime/vpSdk.py` and map it in `_create_control_proxy()`.
+
+Run `npm test` and `npm run test:e2e` to automatically verify Designer vs. Run/Debug layout parity for the new control.

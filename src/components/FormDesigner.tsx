@@ -556,6 +556,8 @@ export const FormDesigner: React.FC = () => {
     return (
       <div
         key={ctrl.id}
+        data-vp-ctrl-name={ctrl.name}
+        data-vp-ctrl-type={ctrl.type}
         onMouseDown={(e) => startControlDrag(e, ctrl)}
         onClick={(e) => e.stopPropagation()}
         onDoubleClick={(e) => {
@@ -811,6 +813,7 @@ export const FormDesigner: React.FC = () => {
             {/* Design Surface */}
             <div
               ref={surfaceRef}
+              data-vp-designer-surface={activeForm.name}
               onDragOver={handleDragOver}
               onDragLeave={() => setDropTargetId(null)}
               onDrop={handleDrop}
