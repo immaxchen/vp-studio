@@ -12,7 +12,7 @@ Welcome to **VP Studio (Visual Python Studio)**! Design form-based apps with dra
 4. **Add Python code**: **Double-click** any control on the Form (or use the **Events** tab in Properties) to automatically generate its `@form.<name>.on_<event>` handler in the Code Editor.
 5. **Run or Debug**: Press **Run (`F5`)** to test your app immediately, or **Debug (`Shift+F5`)** to step through breakpoints line by line.
 
-> **Tip — Smart Rename**: If you rename a control in the **Properties Inspector** `(Name)` field, VP Studio automatically updates every `form.<name>` reference (and matching `handle_<name>_...` function name) in that form's Python code!
+> **Tip — Smart Rename Everywhere**: Renaming a **Control**, **Form**, **Python Module**, or **Project Resource** automatically updates all matching references across your forms, modules, control properties, and debugger breakpoints (`form.<name>`, `app.show(...)`, `app.forms[...]`, `import` / `from ... import`, `resources.path(...)`, and `/vp_resources/...`)!
 
 ---
 
@@ -62,7 +62,7 @@ async def import_text():
 ```
 
 ### Project Resources (`resources`)
-Add images (`.png`, `.jpg`, `.svg`), audio clips (`.mp3`, `.wav`), or data files (`.csv`, `.json`, `.txt`) under **Project Explorer → Resources**. Embedded resources are saved directly inside your project (Browser Storage, `.vpproj`, and Exported `.html`) and automatically mounted on the virtual disk at `/vp_resources/`:
+Add images (`.png`, `.jpg`, `.webp`, `.svg`), audio clips (`.mp3`, `.wav`), or data files (`.csv`, `.json`, `.txt`) under **Project Explorer → Resources** — or click **Upload from PC** directly in an `Image` or `Sound` control's Properties panel (which automatically adds the file to Project Resources and selects it for you). All project resources are stored in one place (Browser Storage, `.vpproj`, and Exported `.html`) and automatically mounted on the virtual disk at `/vp_resources/`:
 
 ```python
 from vp import form, resources
@@ -75,7 +75,7 @@ tips = resources.text("tip.txt")                         # Read embedded text
 # Also works directly with open(resources.path(...)) or pandas.read_csv(resources.path(...))!
 ```
 
-> **Unified Media Sources**: `Image.src`, `Sound.src` / `Sound.play(...)`, and `Canvas.image(...)` all accept **4 sources** seamlessly: embedded resources (`resources.path("...")`), uploaded PC files (`form.fpc_file.path`), virtual-disk files (`"chart.png"`), or external `https://` URLs!
+> **Unified Media Sources**: `Image.src`, `Sound.src` / `Sound.play(...)`, and `Canvas.image(...)` all accept **Project Resources** (`resources.path("...")` / `/vp_resources/...`), runtime uploaded files (`form.fpc_file.path`), virtual-disk files (`"chart.png"`), or external `https://` URLs!
 
 > **Note — Save Space Limit & Media Optimization**: Browser storage has a limited total quota (**~4.5 MB** shared across all saved projects and app data in your browser), so embedded files cannot be too large — if the space meter reaches 100%, new uploads are paused until you free up space. Every image or audio upload opens the interactive **Media Optimizer**, where you can preview, **crop/resize images**, or **trim audio** — we strongly recommend using the default auto-optimization options for large files (compact JPG/WebP/MP3 sized to fit your form), while already-compact files default to **Upload As-Is**. Click **Manage** on the space bar (or **Browser Storage** in **Projects**) anytime to inspect saved project sizes or clear old `Storage` app data.
 
@@ -159,7 +159,7 @@ def sync_bar():
 
 | Control | Prefix | Properties | Methods | Events |
 | :--- | :--- | :--- | :--- | :--- |
-| **Image** | `img_` | `src` (`str` — `resources.path(...)`, uploaded file, virtual disk path, or URL), `fit` (`"contain"\|"cover"\|"fill"`), `visible` (`bool`) | — | `on_click` |
+| **Image** | `img_` | `src` (`str` — `/vp_resources/...`, virtual disk path, or URL), `fit` (`"contain"\|"cover"\|"fill"`), `visible` (`bool`) | — | `on_click` |
 | **Canvas** | `cvs_` | `bg_color` (`str`), `width` (`int`), `height` (`int`), `visible` (`bool`) | `clear(color=None)`<br>`rect(x, y, w, h, fill="#3b82f6", stroke=None, line_width=2)`<br>`circle(x, y, r, fill="#facc15", stroke=None, line_width=2)`<br>`line(x1, y1, x2, y2, color="#ffffff", width=2)`<br>`text(x, y, text, color="#ffffff", size=16, align="left")`<br>`image(x, y, w, h, src)`<br>`set_pixel(x, y, color)` / `get_pixel(x, y) -> str`<br>`to_bytes() -> bytes` (PNG image) | `on_click(x, y)`, `on_mouse_down(x, y)`, `on_mouse_move(x, y)`, `on_mouse_up(x, y)` |
 | **GroupBox** | `grp_` | `title` (`str`), `bg_color` (`str`), `border_color` (`str`), `enabled` (`bool`), `visible` (`bool`) | True container: moves/hides children together & auto-groups child `RadioButton`s | — |
 | **Panel** | `pnl_` | `bg_color` (`str`), `border_color` (`str`), `auto_scroll` (`bool`), `enabled` (`bool`), `visible` (`bool`) | True container with optional scrollbars (`auto_scroll = True`) | `on_click` |
@@ -194,7 +194,7 @@ System controls appear in the **System Tray** below the Form Designer and have n
 | Control | Prefix | Properties | Methods | Events |
 | :--- | :--- | :--- | :--- | :--- |
 | **Timer** | `tmr_` | `interval_ms` (`int`, min `16`), `running` (`bool`) | `start()`, `stop()` | `on_tick` |
-| **Sound** | `snd_` | `src` (`str` — resource/upload/virtual disk/URL), `volume` (`float`, `0.0`–`1.0`), `loop` (`bool`) | `play(source=None)`<br>`stop()` | `on_end` |
+| **Sound** | `snd_` | `src` (`str` — `/vp_resources/...`, virtual disk path, or URL), `volume` (`float`, `0.0`–`1.0`), `loop` (`bool`) | `play(source=None)`<br>`stop()` | `on_end` |
 | **Music** | `mus_` | `volume` (`float`, `0.0`–`1.0`), `waveform` (`"triangle"\|"sine"\|"square"\|"sawtooth"`) | `play_beep(freq=440, duration_ms=150)`<br>`play_note(note="C4", duration_ms=200)`<br>`play_melody(notes, tempo=120)`<br>`play_effect(name="coin")` (`"click"`, `"coin"`, `"win"`, `"lose"`) | — |
 | **Storage** | `stg_` | `namespace` (`str`) | `get(key, default=None)`, `set(key, value)`, `remove(key)`, `keys()` | — |
 

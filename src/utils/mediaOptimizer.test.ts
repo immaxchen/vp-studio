@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   chooseRecommendedAudioQuality,
   clampCropRect,
+  computeAspectCropRect,
   computeCropPixels,
   computeRecommendedImageMaxDim,
   computeSavingsStats,
@@ -15,6 +16,7 @@ import {
   isOptimizableAudio,
   isOptimizableImage,
   replaceFileExtension,
+  resizeCropRect,
 } from './mediaOptimizer';
 
 describe('mediaOptimizer helpers', () => {
@@ -91,6 +93,39 @@ describe('mediaOptimizer helpers', () => {
     expect(outOfBounds.x).toBeGreaterThanOrEqual(0);
     expect(outOfBounds.x + outOfBounds.width).toBeLessThanOrEqual(1);
     expect(outOfBounds.y + outOfBounds.height).toBeLessThanOrEqual(1);
+  });
+
+  it('computes centered aspect-ratio crop presets (Form, Control, 1:1) and locks ratio on all 4 corners', () => {
+    // 1:1 crop inside 1600x800 image -> centered 800x800 square
+    const sq = computeAspectCropRect(1600, 800, 1);
+    const sqPx = computeCropPixels(1600, 800, sq);
+    expect(sqPx.sw).toBe(800);
+    expect(sqPx.sh).toBe(800);
+    expect(sqPx.sx).toBe(400);
+
+    // Form preset (560x400 -> 1.4 ratio) inside 1000x1000 square -> 1000x714
+    const formCrop = computeAspectCropRect(1000, 1000, 560 / 400);
+    const formPx = computeCropPixels(1000, 1000, formCrop);
+    expect(formPx.sw).toBe(1000);
+    expect(Math.abs(formPx.sw / formPx.sh - 560 / 400)).toBeLessThan(0.01);
+
+    // Locked 1:1 corner drags on all 4 corners keep exact 1:1 pixel ratio within bounds
+    const start = { x: 0.25, y: 0.2, width: 0.3, height: 0.6 }; // 480x480 inside 1600x800
+    for (const handle of ['nw', 'ne', 'sw', 'se'] as const) {
+      const resized = resizeCropRect(start, handle, 0.15, -0.1, 1600, 800, 1, true);
+      expect(resized.x).toBeGreaterThanOrEqual(0);
+      expect(resized.y).toBeGreaterThanOrEqual(0);
+      expect(resized.x + resized.width).toBeLessThanOrEqual(1.0001);
+      expect(resized.y + resized.height).toBeLessThanOrEqual(1.0001);
+      const pxRatio = (resized.width * 1600) / (resized.height * 800);
+      expect(pxRatio).toBeCloseTo(1, 5);
+    }
+
+    // Extreme drag past image edge still keeps exact locked aspect ratio
+    const clamped = resizeCropRect(start, 'se', 5, 5, 1600, 800, 1, true);
+    expect(clamped.x + clamped.width).toBeLessThanOrEqual(1.0001);
+    expect(clamped.y + clamped.height).toBeLessThanOrEqual(1.0001);
+    expect((clamped.width * 1600) / (clamped.height * 800)).toBeCloseTo(1, 5);
   });
 
   it('formats audio durations and computes savings stats', () => {

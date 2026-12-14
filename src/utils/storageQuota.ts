@@ -14,7 +14,6 @@ export type StorageStatus = 'ok' | 'warning' | 'danger' | 'full';
 export interface StorageBreakdown {
   limitBytes: number;
   resourcesBytes: number;
-  embeddedMediaBytes: number;
   projectCodeBytes: number;
   currentProjectBytes: number;
   otherSlotsBytes: number;
@@ -60,7 +59,6 @@ export function estimateStringStorageBytes(str: string): number {
     } else if (code < 0x800) {
       bytes += 2;
     } else if (code >= 0xd800 && code <= 0xdbff) {
-      // Surrogate pair (4 UTF-8 bytes)
       bytes += 4;
       i++;
     } else {
@@ -107,21 +105,15 @@ export function estimateDataUrlDecodedBytes(dataUrl: string): number {
 export function estimateResourceStorageBytes(
   res: Pick<ResourceDef, 'name' | 'mimeType' | 'dataUrl'>
 ): number {
-  // Base64 data URLs are ASCII so .length === UTF-8 bytes; use full counter for name/mime.
   const dataBytes = res.dataUrl.length;
   const metaBytes =
     estimateStringStorageBytes(res.name) +
     estimateStringStorageBytes(res.mimeType) +
-    96; // JSON keys, id, size field, punctuation
+    96;
   return dataBytes + metaBytes;
 }
 
-export function estimateDataUrlStorageBytes(dataUrl: string): number {
-  // Data URLs are ASCII/URI-encoded strings; add small overhead for JSON escaping if any.
-  return dataUrl.length;
-}
-
-export function measureProjectResourcesBytes(project: VPProject): number {
+function measureProjectResourcesBytes(project: VPProject): number {
   const resources = project.resources ?? [];
   let total = 0;
   for (const res of resources) {
@@ -131,23 +123,8 @@ export function measureProjectResourcesBytes(project: VPProject): number {
   return total;
 }
 
-export function measureEmbeddedControlMediaBytes(project: VPProject): number {
-  let total = 0;
-  for (const form of project.forms) {
-    for (const ctrl of form.controls) {
-      if (!ctrl.props) continue;
-      for (const val of Object.values(ctrl.props)) {
-        if (typeof val === 'string' && val.startsWith('data:')) {
-          total += estimateDataUrlStorageBytes(val);
-        }
-      }
-    }
-  }
-  return total;
-}
-
-export function measureProjectCodeAndMetadataBytes(project: VPProject): number {
-  let total = 240; // project envelope metadata
+function measureProjectCodeAndMetadataBytes(project: VPProject): number {
+  let total = 240;
   total += estimateStringStorageBytes(project.name || '');
   for (const pkg of project.packages ?? []) {
     total += estimateStringStorageBytes(pkg) + 4;
@@ -167,9 +144,7 @@ export function measureProjectCodeAndMetadataBytes(project: VPProject): number {
         for (const [k, v] of Object.entries(ctrl.props)) {
           total += k.length + 6;
           if (typeof v === 'string') {
-            if (!v.startsWith('data:')) {
-              total += estimateStringStorageBytes(v);
-            }
+            total += estimateStringStorageBytes(v);
           } else if (v !== undefined) {
             try {
               total += estimateStringStorageBytes(JSON.stringify(v));
@@ -187,9 +162,9 @@ export function measureProjectCodeAndMetadataBytes(project: VPProject): number {
 /**
  * Measures bytes occupied in localStorage separated into:
  * - otherSlotsBytes: other saved VP Studio project slots (excluding currentSlotId)
- * - otherBrowserDataBytes: other localStorage keys on the same origin (e.g. vp_app_* Storage controls or sibling sites)
+ * - otherBrowserDataBytes: other localStorage keys on the same origin (e.g. vp_app_* or sibling pages)
  */
-export function measureOtherLocalStorageBreakdown(excludeSlotId: string | null): {
+function measureOtherLocalStorageBreakdown(excludeSlotId: string | null): {
   otherSlotsBytes: number;
   otherBrowserDataBytes: number;
 } {
@@ -228,12 +203,6 @@ export function measureOtherLocalStorageBreakdown(excludeSlotId: string | null):
   return { otherSlotsBytes, otherBrowserDataBytes };
 }
 
-export function measureOtherLocalStorageBytes(excludeSlotId: string | null): number {
-  const { otherSlotsBytes, otherBrowserDataBytes } =
-    measureOtherLocalStorageBreakdown(excludeSlotId);
-  return otherSlotsBytes + otherBrowserDataBytes;
-}
-
 export function estimateSavedSlotBytes(slot: SavedProjectSlot): number {
   try {
     return estimateStringStorageBytes(JSON.stringify(slot));
@@ -244,8 +213,7 @@ export function estimateSavedSlotBytes(slot: SavedProjectSlot): number {
 
 /**
  * Lists all localStorage entries other than VP Studio's saved project slots,
- * classified into VP Studio app Storage control keys (`vp_app_*`) vs other keys
- * sharing the same browser domain.
+ * classified into VP Studio app Storage control keys (`vp_app_*`) vs other domain keys.
  */
 export function listOtherBrowserStorageEntries(): BrowserStorageEntry[] {
   if (typeof localStorage === 'undefined') return [];
@@ -311,9 +279,8 @@ export function calculateStorageBreakdown(
 ): StorageBreakdown {
   const limitBytes = options?.limitBytes ?? BROWSER_STORAGE_LIMIT_BYTES;
   const resourcesBytes = measureProjectResourcesBytes(project);
-  const embeddedMediaBytes = measureEmbeddedControlMediaBytes(project);
   const projectCodeBytes = measureProjectCodeAndMetadataBytes(project);
-  const currentProjectBytes = resourcesBytes + embeddedMediaBytes + projectCodeBytes;
+  const currentProjectBytes = resourcesBytes + projectCodeBytes;
 
   const measuredOther =
     options?.overrideOtherSlotsBytes === undefined ||
@@ -345,7 +312,6 @@ export function calculateStorageBreakdown(
   return {
     limitBytes,
     resourcesBytes,
-    embeddedMediaBytes,
     projectCodeBytes,
     currentProjectBytes,
     otherSlotsBytes,
@@ -360,13 +326,9 @@ export function calculateStorageBreakdown(
 
 export function canFitInStorage(
   breakdown: StorageBreakdown,
-  incomingStorageBytes: number,
-  replacedStorageBytes = 0
+  incomingStorageBytes: number
 ): StorageFitResult {
-  const projectedUsedBytes = Math.max(
-    0,
-    breakdown.totalUsedBytes - replacedStorageBytes + incomingStorageBytes
-  );
+  const projectedUsedBytes = Math.max(0, breakdown.totalUsedBytes + incomingStorageBytes);
   const projectedPercent =
     breakdown.limitBytes > 0 ? (projectedUsedBytes / breakdown.limitBytes) * 100 : 100;
   const remainingAfterBytes = Math.max(0, breakdown.limitBytes - projectedUsedBytes);

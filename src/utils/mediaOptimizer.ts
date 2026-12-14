@@ -4,19 +4,15 @@ import {
   estimateResourceStorageBytes,
 } from './storageQuota';
 
-/** Files above these thresholds (or larger than the form) trigger the interactive optimizer. */
-export const IMAGE_OPTIMIZE_THRESHOLD_BYTES = 60 * 1024; // 60 KB
+/** Default optimization settings for images and audio. */
 export const DEFAULT_IMAGE_QUALITY = 0.65; // Space-saving default quality (65%)
 export const MIN_IMAGE_DIMENSION = 64;
-export const DEFAULT_FALLBACK_FORM_MAX_DIM = 640;
-
-export const AUDIO_OPTIMIZE_THRESHOLD_BYTES = 30 * 1024; // 30 KB (catches short 128+ kbps clips)
-export const WAV_OPTIMIZE_THRESHOLD_BYTES = 20 * 1024; // 20 KB
+const DEFAULT_FALLBACK_FORM_MAX_DIM = 640;
 export const MIN_AUDIO_CLIP_SECONDS = 0.2;
 
-/** Minimum savings to trigger prompt when original already fits in storage. */
-export const MIN_SAVINGS_RATIO = 0.1;
-export const MIN_SAVINGS_BYTES = 5 * 1024;
+/** Minimum savings to consider optimization recommended when original already fits in storage. */
+const MIN_SAVINGS_RATIO = 0.1;
+const MIN_SAVINGS_BYTES = 5 * 1024;
 
 export interface FormDimensionHint {
   width: number;
@@ -125,7 +121,6 @@ export interface ImageSourceHandle {
   origHeight: number;
   hasAlpha: boolean;
   supportsWebp: boolean;
-  isResourceMode: boolean;
   original: MediaAssetPayload;
   formHint?: FormDimensionHint;
   recommendedMaxDim: number;
@@ -135,7 +130,6 @@ export interface AudioSourceHandle {
   buffer: AudioBuffer;
   durationSec: number;
   peaks: number[]; // Normalized 0..1 waveform bars
-  isResourceMode: boolean;
   original: MediaAssetPayload;
 }
 
@@ -224,6 +218,121 @@ export function computeCropPixels(
   const sw = Math.max(1, Math.min(origWidth - sx, Math.round(safe.width * origWidth)));
   const sh = Math.max(1, Math.min(origHeight - sy, Math.round(safe.height * origHeight)));
   return { sx, sy, sw, sh };
+}
+
+/**
+ * Computes a centered normalized crop rectangle matching `targetPixelAspect` (width / height)
+ * inside an image of `origWidth × origHeight`.
+ */
+export function computeAspectCropRect(
+  origWidth: number,
+  origHeight: number,
+  targetPixelAspect: number
+): ImageCropRect {
+  if (origWidth <= 0 || origHeight <= 0 || targetPixelAspect <= 0) {
+    return { ...FULL_CROP };
+  }
+  const imgAspect = origWidth / origHeight;
+  let w = 1;
+  let h = 1;
+  if (imgAspect > targetPixelAspect) {
+    w = targetPixelAspect / imgAspect;
+    h = 1;
+  } else {
+    w = 1;
+    h = imgAspect / targetPixelAspect;
+  }
+  return clampCropRect({
+    x: (1 - w) / 2,
+    y: (1 - h) / 2,
+    width: w,
+    height: h,
+  });
+}
+
+export type CropCornerHandle = 'nw' | 'ne' | 'sw' | 'se';
+
+/**
+ * Resizes a normalized crop rect when dragging a corner handle.
+ * When `lockedPixelAspect` is provided, keeps `(width * origWidth) / (height * origHeight)`
+ * strictly equal to `lockedPixelAspect` while anchoring the opposite corner within `[0, 1]`.
+ */
+export function resizeCropRect(
+  initial: ImageCropRect,
+  handle: CropCornerHandle,
+  dx: number,
+  dy: number,
+  origWidth: number,
+  origHeight: number,
+  lockedPixelAspect: number | null,
+  preferHorizontal?: boolean
+): ImageCropRect {
+  const minFrac = 0.08;
+
+  if (!lockedPixelAspect || lockedPixelAspect <= 0 || origWidth <= 0 || origHeight <= 0) {
+    let left = initial.x;
+    let top = initial.y;
+    let right = initial.x + initial.width;
+    let bottom = initial.y + initial.height;
+
+    if (handle === 'nw' || handle === 'sw') {
+      left = Math.max(0, Math.min(right - minFrac, initial.x + dx));
+    }
+    if (handle === 'ne' || handle === 'se') {
+      right = Math.min(1, Math.max(left + minFrac, initial.x + initial.width + dx));
+    }
+    if (handle === 'nw' || handle === 'ne') {
+      top = Math.max(0, Math.min(bottom - minFrac, initial.y + dy));
+    }
+    if (handle === 'sw' || handle === 'se') {
+      bottom = Math.min(1, Math.max(top + minFrac, initial.y + initial.height + dy));
+    }
+
+    return clampCropRect({
+      x: left,
+      y: top,
+      width: right - left,
+      height: bottom - top,
+    });
+  }
+
+  // Normalized ratio: w / h = lockedPixelAspect / (origWidth / origHeight)
+  const imgAspect = origWidth / origHeight;
+  const normRatio = lockedPixelAspect / imgAspect;
+
+  // Anchor opposite corner
+  const anchorX = handle === 'nw' || handle === 'sw' ? initial.x + initial.width : initial.x;
+  const anchorY = handle === 'nw' || handle === 'ne' ? initial.y + initial.height : initial.y;
+
+  const maxW = handle === 'nw' || handle === 'sw' ? anchorX : 1 - anchorX;
+  const maxH = handle === 'nw' || handle === 'ne' ? anchorY : 1 - anchorY;
+  const limitW = Math.min(maxW, maxH * normRatio);
+
+  const minW = Math.min(limitW, Math.max(minFrac, minFrac * normRatio));
+
+  const rawW =
+    handle === 'nw' || handle === 'sw' ? initial.width - dx : initial.width + dx;
+  const rawH =
+    handle === 'nw' || handle === 'ne' ? initial.height - dy : initial.height + dy;
+
+  const useH =
+    preferHorizontal !== undefined
+      ? !preferHorizontal
+      : Math.abs(dy) > Math.abs(dx);
+
+  let nextW = useH ? rawH * normRatio : rawW;
+  nextW = Math.max(minW, Math.min(limitW, nextW));
+  const nextH = nextW / normRatio;
+
+  const nextX = handle === 'nw' || handle === 'sw' ? anchorX - nextW : anchorX;
+  const nextY = handle === 'nw' || handle === 'ne' ? anchorY - nextH : anchorY;
+
+  return {
+    x: Math.max(0, Math.min(1 - nextW, nextX)),
+    y: Math.max(0, Math.min(1 - nextH, nextY)),
+    width: nextW,
+    height: nextH,
+  };
 }
 
 export function computeTargetDimensions(
@@ -582,9 +691,11 @@ export function renderOptimizedImage(
       ? source.original.name
       : replaceFileExtension(source.original.name, ext);
 
-  const storageBytes = source.isResourceMode
-    ? estimateResourceStorageBytes({ name: nextName, mimeType: targetMime, dataUrl })
-    : dataUrl.length;
+  const storageBytes = estimateResourceStorageBytes({
+    name: nextName,
+    mimeType: targetMime,
+    dataUrl,
+  });
 
   const actions: string[] = [];
   if (isCropped(options.crop)) {
@@ -617,7 +728,6 @@ async function tryOptimizeImage(
   file: File,
   original: MediaAssetPayload,
   remainingStorageBytes: number,
-  isResourceMode: boolean,
   formHint?: FormDimensionHint
 ): Promise<OptimizationCandidate | null> {
   if (typeof document === 'undefined') return null;
@@ -673,7 +783,6 @@ async function tryOptimizeImage(
     origHeight: origH,
     hasAlpha,
     supportsWebp,
-    isResourceMode,
     original,
     formHint,
     recommendedMaxDim,
@@ -883,9 +992,11 @@ export async function renderOptimizedAudio(
   if (signal?.cancelled) return null;
 
   const nextName = replaceFileExtension(source.original.name, '.mp3');
-  const storageBytes = source.isResourceMode
-    ? estimateResourceStorageBytes({ name: nextName, mimeType: 'audio/mpeg', dataUrl: mp3DataUrl })
-    : mp3DataUrl.length;
+  const storageBytes = estimateResourceStorageBytes({
+    name: nextName,
+    mimeType: 'audio/mpeg',
+    dataUrl: mp3DataUrl,
+  });
 
   const isTrimmed = startSec > 0.05 || endSec < durationTotal - 0.05;
   const channelLabel = outChannels === 1 ? 'mono' : 'stereo';
@@ -908,8 +1019,7 @@ export async function renderOptimizedAudio(
 async function tryOptimizeAudio(
   file: File,
   original: MediaAssetPayload,
-  remainingStorageBytes: number,
-  isResourceMode: boolean
+  remainingStorageBytes: number
 ): Promise<OptimizationCandidate | null> {
   if (typeof window === 'undefined') return null;
 
@@ -951,7 +1061,6 @@ async function tryOptimizeAudio(
     buffer: decoded,
     durationSec,
     peaks: extractWaveformPeaks(decoded, 96),
-    isResourceMode,
     original,
   };
 
@@ -1008,23 +1117,20 @@ async function tryOptimizeAudio(
 }
 
 /**
- * Reads an uploaded file and, if it's a large image or audio file (or larger than the Form),
- * prepares an interactive optimization session with space-saving recommended defaults.
+ * Reads an uploaded file for Project Resources and, if it's a raster image or audio file,
+ * prepares an interactive optimization / crop / trim session with smart defaults.
  */
 export async function inspectAndPrepareMediaUpload(
   file: File,
   options: {
     remainingStorageBytes: number;
-    isResourceMode: boolean;
     forceKind?: 'image' | 'audio';
     formHint?: FormDimensionHint;
   }
 ): Promise<PreparedUploadResult> {
   const dataUrl = await readBlobAsDataURL(file);
   const mimeType = file.type || 'application/octet-stream';
-  const storageBytes = options.isResourceMode
-    ? estimateResourceStorageBytes({ name: file.name, mimeType, dataUrl })
-    : dataUrl.length;
+  const storageBytes = estimateResourceStorageBytes({ name: file.name, mimeType, dataUrl });
 
   const original: MediaAssetPayload = {
     name: file.name,
@@ -1040,7 +1146,6 @@ export async function inspectAndPrepareMediaUpload(
         file,
         original,
         options.remainingStorageBytes,
-        options.isResourceMode,
         options.formHint
       );
       if (candidate) return { kind: 'optimize-prompt', candidate };
@@ -1053,8 +1158,7 @@ export async function inspectAndPrepareMediaUpload(
       const candidate = await tryOptimizeAudio(
         file,
         original,
-        options.remainingStorageBytes,
-        options.isResourceMode
+        options.remainingStorageBytes
       );
       if (candidate) return { kind: 'optimize-prompt', candidate };
     }

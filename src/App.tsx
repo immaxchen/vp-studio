@@ -51,7 +51,7 @@ export const App: React.FC = () => {
   // Pre-warm Pyodide quietly in the background after initial paint
   useEffect(() => {
     const timer = setTimeout(() => {
-      getPyodide((status, err) => setPyodideStatus(status, err ?? null))
+      getPyodide((status) => setPyodideStatus(status))
         .then((py) => {
           warmStdlibIntrospection(py);
           const pkgs = useProjectStore.getState().project.packages ?? [];
@@ -99,7 +99,7 @@ export const App: React.FC = () => {
       const snapshot = structuredClone(state.project);
 
       try {
-        const pyodide = await getPyodide((status, err) => setPyodideStatus(status, err ?? null));
+        const pyodide = await getPyodide((status) => setPyodideStatus(status));
         warmStdlibIntrospection(pyodide);
 
         // Ensure project third-party packages (e.g. pandas, numpy) are loaded before running

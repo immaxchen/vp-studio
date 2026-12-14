@@ -27,8 +27,6 @@ import {
 import {
   calculateStorageBreakdown,
   canFitInStorage,
-  estimateDataUrlDecodedBytes,
-  estimateDataUrlStorageBytes,
   formatByteSize,
 } from '../utils/storageQuota';
 import { MediaOptimizeModal } from './MediaOptimizeModal';
@@ -43,6 +41,7 @@ export const PropertyInspector: React.FC = () => {
   const selectedControlIds = useProjectStore((s) => s.selectedControlIds);
   const setSelectedControlIds = useProjectStore((s) => s.setSelectedControlIds);
   const setShowResourceModal = useProjectStore((s) => s.setShowResourceModal);
+  const addResource = useProjectStore((s) => s.addResource);
   const updateFormProps = useProjectStore((s) => s.updateFormProps);
   const updateControl = useProjectStore((s) => s.updateControl);
   const updateControlProp = useProjectStore((s) => s.updateControlProp);
@@ -75,9 +74,8 @@ export const PropertyInspector: React.FC = () => {
   const [processingMedia, setProcessingMedia] = useState(false);
   const [pendingOptimize, setPendingOptimize] = useState<{
     candidate: OptimizationCandidate;
-    replacedStorageBytes: number;
     targetLabel: string;
-    onApply: (dataUrl: string) => void;
+    onApply: (resourcePath: string) => void;
   } | null>(null);
 
   const storageBreakdown = useMemo(
@@ -126,32 +124,23 @@ export const PropertyInspector: React.FC = () => {
     setTimeout(() => setRenameToast(null), 3200);
   };
 
-  const handleEmbeddedMediaUpload = async (
+  const handleResourceMediaUpload = async (
     file: File,
     kind: 'image' | 'audio',
-    currentValue: any,
     onChange: (val: any) => void
   ) => {
     setMediaNotice(null);
-    const replacedStorageBytes =
-      typeof currentValue === 'string' && currentValue.startsWith('data:')
-        ? estimateDataUrlStorageBytes(currentValue)
-        : 0;
 
     const latestState = useProjectStore.getState();
     const latestBreakdown = calculateStorageBreakdown(
       latestState.project,
       latestState.currentSlotId
     );
-    const availableBytes = Math.max(
-      0,
-      latestBreakdown.limitBytes - (latestBreakdown.totalUsedBytes - replacedStorageBytes)
-    );
 
-    if (availableBytes <= 0) {
+    if (latestBreakdown.isFull) {
       setMediaNotice({
         tone: 'error',
-        text: 'Browser save space is full! Delete unused resources or saved projects before uploading.',
+        text: 'Browser save space is full! Delete unused resources or browser storage first.',
       });
       return;
     }
@@ -171,8 +160,7 @@ export const PropertyInspector: React.FC = () => {
     let prepared;
     try {
       prepared = await inspectAndPrepareMediaUpload(file, {
-        remainingStorageBytes: availableBytes,
-        isResourceMode: false,
+        remainingStorageBytes: latestBreakdown.remainingBytes,
         forceKind: kind,
         formHint,
       });
@@ -189,27 +177,28 @@ export const PropertyInspector: React.FC = () => {
     if (prepared.kind === 'optimize-prompt') {
       setPendingOptimize({
         candidate: prepared.candidate,
-        replacedStorageBytes,
-        targetLabel: kind === 'image' ? 'Embedded Image' : 'Embedded Sound',
+        targetLabel: 'Project Resources',
         onApply: onChange,
       });
       return;
     }
 
-    const fit = canFitInStorage(
-      latestBreakdown,
-      prepared.file.storageBytes,
-      replacedStorageBytes
-    );
+    const fit = canFitInStorage(latestBreakdown, prepared.file.storageBytes);
     if (!fit.fits) {
       setMediaNotice({
         tone: 'error',
-        text: `"${prepared.file.name}" needs ${formatByteSize(prepared.file.storageBytes)} of save space, but only ${formatByteSize(availableBytes)} is left.`,
+        text: `"${prepared.file.name}" needs ${formatByteSize(prepared.file.storageBytes)} of save space, but only ${formatByteSize(latestBreakdown.remainingBytes)} is left.`,
       });
       return;
     }
 
-    onChange(prepared.file.dataUrl);
+    const created = addResource({
+      name: prepared.file.name,
+      mimeType: prepared.file.mimeType,
+      size: prepared.file.size,
+      dataUrl: prepared.file.dataUrl,
+    });
+    onChange(`/vp_resources/${created.name}`);
   };
 
   const renderPropEditor = (schema: PropertySchema, value: any, onChange: (val: any) => void) => {
@@ -310,133 +299,23 @@ export const PropertyInspector: React.FC = () => {
           />
         );
 
-      case 'image': {
-        const imageResources = projectResources.filter(
-          (r) => r.mimeType.startsWith('image/') || /\.(png|jpe?g|gif|svg|webp)$/i.test(r.name)
-        );
-        const isEmbedded = typeof value === 'string' && value.startsWith('data:');
-        const currentPropBytes = isEmbedded ? estimateDataUrlStorageBytes(value) : 0;
-        const isFullForProp =
-          storageBreakdown.totalUsedBytes - currentPropBytes >= storageBreakdown.limitBytes;
-        const embeddedLabel = isEmbedded
-          ? `[Embedded Image — ${formatByteSize(estimateDataUrlDecodedBytes(value))}]`
-          : value ?? '';
-
-        return (
-          <div className="space-y-1.5">
-            <input
-              type="text"
-              value={embeddedLabel}
-              onChange={(e) => onChange(e.target.value)}
-              placeholder="URL, /vp_resources/..., or upload"
-              className="w-full px-1.5 py-0.5 text-xs font-mono rounded border outline-none"
-              style={{
-                backgroundColor: 'var(--ide-surface)',
-                borderColor: 'var(--ide-border)',
-                color: 'var(--ide-text)',
-              }}
-            />
-            {imageResources.length > 0 && (
-              <select
-                value={
-                  typeof value === 'string' && value.startsWith('/vp_resources/')
-                    ? value
-                    : ''
-                }
-                onChange={(e) => {
-                  if (e.target.value) onChange(e.target.value);
-                }}
-                className="w-full px-1.5 py-0.5 text-[11px] font-mono rounded border outline-none"
-                style={{
-                  backgroundColor: 'var(--ide-surface)',
-                  borderColor: 'var(--ide-border)',
-                  color: 'var(--ide-text)',
-                }}
-              >
-                <option value="">Pick from Resources...</option>
-                {imageResources.map((r) => (
-                  <option key={r.id} value={`/vp_resources/${r.name}`}>
-                    {r.name}
-                  </option>
-                ))}
-              </select>
-            )}
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <label
-                title={
-                  isFullForProp
-                    ? 'Browser save space is full. Delete unused resources first.'
-                    : 'Upload image from your computer'
-                }
-                className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] rounded border ${
-                  isFullForProp || processingMedia
-                    ? 'opacity-55 cursor-not-allowed text-red-600 dark:text-red-400 border-red-400/50'
-                    : 'cursor-pointer hover:bg-blue-500/10'
-                }`}
-                style={!isFullForProp && !processingMedia ? { borderColor: 'var(--ide-border)' } : undefined}
-              >
-                {isFullForProp ? (
-                  <>
-                    <Ban className="w-3 h-3" />
-                    <span>Storage Full</span>
-                  </>
-                ) : processingMedia ? (
-                  <>
-                    <Loader2 className="w-3 h-3 animate-spin" />
-                    <span>Optimizing...</span>
-                  </>
-                ) : (
-                  <>
-                    <Upload className="w-3 h-3" />
-                    <span>Upload from PC</span>
-                  </>
-                )}
-                <input
-                  type="file"
-                  accept="image/*"
-                  disabled={isFullForProp || processingMedia}
-                  className="hidden"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    e.target.value = '';
-                    if (!file) return;
-                    void handleEmbeddedMediaUpload(file, 'image', value, onChange);
-                  }}
-                />
-              </label>
-              {isFullForProp && (
-                <button
-                  type="button"
-                  onClick={() => setShowResourceModal(true)}
-                  className="text-[10px] text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
-                >
-                  Manage Space
-                </button>
-              )}
-            </div>
-          </div>
-        );
-      }
-
+      case 'image':
       case 'audio': {
-        const audioResources = projectResources.filter(
-          (r) => r.mimeType.startsWith('audio/') || /\.(mp3|wav|ogg|m4a)$/i.test(r.name)
+        const isImg = schema.kind === 'image';
+        const matchingResources = projectResources.filter((r) =>
+          isImg
+            ? r.mimeType.startsWith('image/') || /\.(png|jpe?g|gif|svg|webp)$/i.test(r.name)
+            : r.mimeType.startsWith('audio/') || /\.(mp3|wav|ogg|m4a)$/i.test(r.name)
         );
-        const isEmbedded = typeof value === 'string' && value.startsWith('data:');
-        const currentPropBytes = isEmbedded ? estimateDataUrlStorageBytes(value) : 0;
-        const isFullForProp =
-          storageBreakdown.totalUsedBytes - currentPropBytes >= storageBreakdown.limitBytes;
-        const embeddedLabel = isEmbedded
-          ? `[Embedded Audio — ${formatByteSize(estimateDataUrlDecodedBytes(value))}]`
-          : value ?? '';
+        const isFull = storageBreakdown.isFull;
 
         return (
           <div className="space-y-1.5">
             <input
               type="text"
-              value={embeddedLabel}
+              value={value ?? ''}
               onChange={(e) => onChange(e.target.value)}
-              placeholder="URL, /vp_resources/..., or upload"
+              placeholder="/vp_resources/... or URL"
               className="w-full px-1.5 py-0.5 text-xs font-mono rounded border outline-none"
               style={{
                 backgroundColor: 'var(--ide-surface)',
@@ -444,7 +323,7 @@ export const PropertyInspector: React.FC = () => {
                 color: 'var(--ide-text)',
               }}
             />
-            {audioResources.length > 0 && (
+            {matchingResources.length > 0 && (
               <select
                 value={
                   typeof value === 'string' && value.startsWith('/vp_resources/')
@@ -462,7 +341,7 @@ export const PropertyInspector: React.FC = () => {
                 }}
               >
                 <option value="">Pick from Resources...</option>
-                {audioResources.map((r) => (
+                {matchingResources.map((r) => (
                   <option key={r.id} value={`/vp_resources/${r.name}`}>
                     {r.name}
                   </option>
@@ -472,18 +351,18 @@ export const PropertyInspector: React.FC = () => {
             <div className="flex items-center gap-1.5 flex-wrap">
               <label
                 title={
-                  isFullForProp
+                  isFull
                     ? 'Browser save space is full. Delete unused resources first.'
-                    : 'Upload audio clip from your computer'
+                    : `Upload ${isImg ? 'image' : 'audio'} to Project Resources`
                 }
                 className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] rounded border ${
-                  isFullForProp || processingMedia
+                  isFull || processingMedia
                     ? 'opacity-55 cursor-not-allowed text-red-600 dark:text-red-400 border-red-400/50'
                     : 'cursor-pointer hover:bg-blue-500/10'
                 }`}
-                style={!isFullForProp && !processingMedia ? { borderColor: 'var(--ide-border)' } : undefined}
+                style={!isFull && !processingMedia ? { borderColor: 'var(--ide-border)' } : undefined}
               >
-                {isFullForProp ? (
+                {isFull ? (
                   <>
                     <Ban className="w-3 h-3" />
                     <span>Storage Full</span>
@@ -501,18 +380,18 @@ export const PropertyInspector: React.FC = () => {
                 )}
                 <input
                   type="file"
-                  accept="audio/*"
-                  disabled={isFullForProp || processingMedia}
+                  accept={isImg ? 'image/*' : 'audio/*'}
+                  disabled={isFull || processingMedia}
                   className="hidden"
                   onChange={(e) => {
                     const file = e.target.files?.[0];
                     e.target.value = '';
                     if (!file) return;
-                    void handleEmbeddedMediaUpload(file, 'audio', value, onChange);
+                    void handleResourceMediaUpload(file, isImg ? 'image' : 'audio', onChange);
                   }}
                 />
               </label>
-              {isFullForProp && (
+              {isFull && (
                 <button
                   type="button"
                   onClick={() => setShowResourceModal(true)}
@@ -1023,17 +902,22 @@ export const PropertyInspector: React.FC = () => {
         </p>
       </div>
 
-      {/* Media Optimization Prompt for Embedded Image / Sound */}
+      {/* Media Optimization Prompt (adds to Project Resources & selects it) */}
       <MediaOptimizeModal
         candidate={pendingOptimize?.candidate ?? null}
         storageBreakdown={storageBreakdown}
-        replacedStorageBytes={pendingOptimize?.replacedStorageBytes ?? 0}
-        targetLabel={pendingOptimize?.targetLabel ?? 'Embedded Media'}
+        targetLabel={pendingOptimize?.targetLabel ?? 'Project Resources'}
         blockIfOverLimit={true}
         onAcceptOptimized={(optimizedResult) => {
           if (!pendingOptimize) return;
           const { candidate, onApply } = pendingOptimize;
-          onApply(optimizedResult.dataUrl);
+          const created = addResource({
+            name: optimizedResult.name,
+            mimeType: optimizedResult.mimeType,
+            size: optimizedResult.size,
+            dataUrl: optimizedResult.dataUrl,
+          });
+          onApply(`/vp_resources/${created.name}`);
           const { savedPercent } = computeSavingsStats(
             candidate.original.size,
             optimizedResult.size
@@ -1042,22 +926,31 @@ export const PropertyInspector: React.FC = () => {
             tone: 'success',
             text:
               savedPercent > 0
-                ? `Optimized (${formatByteSize(candidate.original.size)} → ${formatByteSize(optimizedResult.size)}, saved ${savedPercent}%).`
-                : `Applied optimized media (${formatByteSize(optimizedResult.size)}).`,
+                ? `Added "${created.name}" to Resources (${formatByteSize(candidate.original.size)} → ${formatByteSize(optimizedResult.size)}, saved ${savedPercent}%).`
+                : `Added "${created.name}" to Resources (${formatByteSize(optimizedResult.size)}).`,
           });
           setPendingOptimize(null);
         }}
         onKeepOriginal={() => {
           if (!pendingOptimize) return;
           const { candidate, onApply } = pendingOptimize;
-          onApply(candidate.original.dataUrl);
+          const created = addResource({
+            name: candidate.original.name,
+            mimeType: candidate.original.mimeType,
+            size: candidate.original.size,
+            dataUrl: candidate.original.dataUrl,
+          });
+          onApply(`/vp_resources/${created.name}`);
           if (candidate.needsOptimization) {
             setMediaNotice({
               tone: 'warning',
-              text: `Kept original (${formatByteSize(candidate.original.size)}). Watch your save space!`,
+              text: `Added original "${created.name}" (${formatByteSize(candidate.original.size)}) to Resources. Watch your save space!`,
             });
           } else {
-            setMediaNotice(null);
+            setMediaNotice({
+              tone: 'success',
+              text: `Added "${created.name}" (${formatByteSize(candidate.original.size)}) to Resources.`,
+            });
           }
           setPendingOptimize(null);
         }}
@@ -1098,7 +991,7 @@ const SoundPreviewCard: React.FC<{
   const resolvedSrc = useMemo(() => {
     const s = src.trim();
     if (!s) return '';
-    if (s.startsWith('data:') || s.startsWith('http://') || s.startsWith('https://') || s.startsWith('blob:')) {
+    if (s.startsWith('http://') || s.startsWith('https://') || s.startsWith('blob:')) {
       return s;
     }
     const stripped = s.replace(/^\/vp_resources\//, '');
@@ -1196,7 +1089,7 @@ const SoundPreviewCard: React.FC<{
         ) : (
           <>
             <Play className="w-3 h-3 fill-current" />
-            <span>{resolvedSrc ? 'Play Sound Preview' : 'Set src to Preview'}</span>
+            <span>{resolvedSrc ? 'Play Preview' : 'Set src to Preview'}</span>
           </>
         )}
       </button>

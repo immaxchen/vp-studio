@@ -49,6 +49,7 @@ export const ProjectExplorer: React.FC = () => {
   const renameResource = useProjectStore((s) => s.renameResource);
   const deleteResource = useProjectStore((s) => s.deleteResource);
   const updateControlProp = useProjectStore((s) => s.updateControlProp);
+  const appendConsole = useProjectStore((s) => s.appendConsole);
 
   const [collapsedSections, setCollapsedSections] = useState<Record<SectionKey, boolean>>({
     forms: false,
@@ -112,7 +113,15 @@ export const ProjectExplorer: React.FC = () => {
       window.alert(res.error);
       return;
     }
-    renameForm(formId, input.trim());
+    const trimmed = input.trim();
+    const { updatedRefs } = renameForm(formId, trimmed);
+    appendConsole({
+      level: 'info',
+      text:
+        updatedRefs > 0
+          ? `Renamed form "${currentName}" → "${trimmed}" (updated ${updatedRefs} code reference${updatedRefs > 1 ? 's' : ''}).`
+          : `Renamed form "${currentName}" → "${trimmed}".`,
+    });
   };
 
   const handleRenameModulePrompt = (modId: string, currentName: string) => {
@@ -124,7 +133,16 @@ export const ProjectExplorer: React.FC = () => {
       window.alert(res.error);
       return;
     }
-    renameModule(modId, input.trim());
+    const trimmed = input.trim();
+    const finalName = trimmed.endsWith('.py') ? trimmed : `${trimmed}.py`;
+    const { updatedRefs } = renameModule(modId, trimmed);
+    appendConsole({
+      level: 'info',
+      text:
+        updatedRefs > 0
+          ? `Renamed module "${currentName}" → "${finalName}" (updated ${updatedRefs} code reference${updatedRefs > 1 ? 's' : ''}).`
+          : `Renamed module "${currentName}" → "${finalName}".`,
+    });
   };
 
   const handleRenameResourcePrompt = (resId: string, currentName: string) => {
@@ -135,7 +153,15 @@ export const ProjectExplorer: React.FC = () => {
       window.alert(`A resource named "${trimmed}" already exists.`);
       return;
     }
-    renameResource(resId, trimmed);
+    const { updatedProps, updatedCode } = renameResource(resId, trimmed);
+    const total = updatedProps + updatedCode;
+    appendConsole({
+      level: 'info',
+      text:
+        total > 0
+          ? `Renamed resource "${currentName}" → "${trimmed}" (updated ${total} control/code reference${total > 1 ? 's' : ''}).`
+          : `Renamed resource "${currentName}" → "${trimmed}".`,
+    });
   };
 
   const getResourceIcon = (mime: string, name: string) => {

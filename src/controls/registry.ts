@@ -478,9 +478,9 @@ export const CONTROL_REGISTRY: Record<ControlType, ControlTypeDef> = {
       visible: true,
     },
     defaultEvent: 'on_click',
-    description: 'Displays an image from a Resource, uploaded file, virtual disk path, or URL.',
+    description: 'Displays an image from Project Resources, virtual disk path, or URL.',
     properties: [
-      { key: 'src', label: 'src', category: 'Appearance', kind: 'image', description: 'Resource path (/vp_resources/...), virtual disk path, URL, or embedded image.', pythonType: 'str' },
+      { key: 'src', label: 'src', category: 'Appearance', kind: 'image', description: 'Resource path (/vp_resources/...), virtual disk path, or URL.', pythonType: 'str' },
       { key: 'fit', label: 'fit', category: 'Appearance', kind: 'select', options: ['contain', 'cover', 'fill'], description: 'How the image scales inside the frame.', pythonType: 'str' },
       { key: 'visible', label: 'visible', category: 'Behavior', kind: 'boolean', description: 'Whether the image is visible.', pythonType: 'bool' },
     ],
@@ -723,9 +723,9 @@ export const CONTROL_REGISTRY: Record<ControlType, ControlTypeDef> = {
       loop: false,
     },
     defaultEvent: 'on_end',
-    description: 'Audio file player (MP3/WAV/OGG from Resources, PC upload, virtual disk, or URL).',
+    description: 'Audio file player (MP3/WAV/OGG from Project Resources, virtual disk, or URL).',
     properties: [
-      { key: 'src', label: 'src', category: 'Data', kind: 'audio', description: 'Audio resource path (/vp_resources/...), URL, or uploaded clip.', pythonType: 'str' },
+      { key: 'src', label: 'src', category: 'Data', kind: 'audio', description: 'Audio resource path (/vp_resources/...), virtual disk path, or URL.', pythonType: 'str' },
       { key: 'volume', label: 'volume', category: 'Behavior', kind: 'number', min: 0, max: 1, step: 0.1, description: 'Playback volume from 0.0 to 1.0.', pythonType: 'float' },
       { key: 'loop', label: 'loop', category: 'Behavior', kind: 'boolean', description: 'Loop playback continuously (great for BGM).', pythonType: 'bool' },
     ],

@@ -479,7 +479,7 @@ function registerVpProviders(monaco: any) {
             label: 'path',
             kind: monaco.languages.CompletionItemKind.Method,
             detail: 'path(name) -> str',
-            documentation: `Virtual disk path (/vp_resources/<name>) usable with Image.src, Sound.play_audio, Canvas.image, open(), and pandas. ${availDoc}`,
+            documentation: `Virtual disk path (/vp_resources/<name>) usable with Image.src, Sound.play, Canvas.image, open(), and pandas. ${availDoc}`,
             insertText: `path("\${1:${firstRes}}")`,
             insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
             range,

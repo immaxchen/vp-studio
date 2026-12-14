@@ -49,6 +49,7 @@ export const StartModal: React.FC = () => {
   const setShowBrowserStorageModal = useProjectStore((s) => s.setShowBrowserStorageModal);
   const storageRevision = useProjectStore((s) => s.storageRevision);
   const bumpStorageRevision = useProjectStore((s) => s.bumpStorageRevision);
+  const syncRenamedSlotName = useProjectStore((s) => s.syncRenamedSlotName);
   const project = useProjectStore((s) => s.project);
   const currentSlotId = useProjectStore((s) => s.currentSlotId);
   const loadProject = useProjectStore((s) => s.loadProject);
@@ -102,7 +103,10 @@ export const StartModal: React.FC = () => {
   const handleRenameSlot = (slot: SavedProjectSlot) => {
     const next = window.prompt('Rename saved project slot:', slot.name);
     if (!next || !next.trim()) return;
-    setSlots(renameSavedSlot(slot.id, next.trim()));
+    const trimmed = next.trim();
+    setSlots(renameSavedSlot(slot.id, trimmed));
+    syncRenamedSlotName(slot.id, trimmed);
+    bumpStorageRevision();
   };
 
   const handleDuplicateSlot = (slot: SavedProjectSlot) => {

@@ -113,7 +113,7 @@ async def countdown():
             <ul className="list-disc pl-5 space-y-1" style={{ color: 'var(--ide-text-muted)' }}>
               <li><strong>Breakpoints</strong>: Click in the left margin next to any line number in the Code Editor to add/remove a red breakpoint dot.</li>
               <li><strong>Debug Mode</strong>: Click <strong>Debug</strong> (🐛) to pause at breakpoints, step line-by-line (<code>F10</code> Step Over, <code>F11</code> Step Into, <code>Shift+F11</code> Step Out, <code>F5</code> Continue), and inspect live Local Variables.</li>
-              <li><strong>Smart Rename</strong>: Rename any control in Properties and all <code>form.&lt;name&gt;</code> references in your code update automatically.</li>
+              <li><strong>Smart Rename Everywhere</strong>: Rename any Control, Form, Module, or Resource and all matching code references, control paths, and breakpoints update automatically.</li>
               <li><strong>Shortcuts</strong>: <code>F5</code> Run • <code>Ctrl+S</code> Save • <code>Shift+Alt+F</code> Format • <code>Ctrl+Z / Ctrl+Y</code> Undo/Redo.</li>
             </ul>
           </section>

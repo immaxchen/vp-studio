@@ -11,7 +11,7 @@ export const ControlDesignPreview: React.FC<{ control: ControlDef }> = ({ contro
   const resolvePreviewImageSrc = (raw: string): string => {
     if (!raw) return '';
     const s = String(raw).trim();
-    if (s.startsWith('http://') || s.startsWith('https://') || s.startsWith('data:')) return s;
+    if (s.startsWith('http://') || s.startsWith('https://')) return s;
     const stripped = s.replace(/^\/vp_resources\//, '');
     const match = projectResources.find((r) => r.name === stripped || r.name === s);
     return match ? match.dataUrl : '';

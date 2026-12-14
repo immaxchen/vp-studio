@@ -4,19 +4,16 @@ import { formatByteSize, StorageBreakdown } from '../utils/storageQuota';
 
 interface StorageUsageBarProps {
   breakdown: StorageBreakdown;
-  compact?: boolean;
   onManageBrowserStorage?: (initialTab?: 'slots' | 'data') => void;
 }
 
 export const StorageUsageBar: React.FC<StorageUsageBarProps> = ({
   breakdown,
-  compact = false,
   onManageBrowserStorage,
 }) => {
   const {
     limitBytes,
     resourcesBytes,
-    embeddedMediaBytes,
     projectCodeBytes,
     otherSlotsBytes,
     otherBrowserDataBytes,
@@ -35,47 +32,16 @@ export const StorageUsageBar: React.FC<StorageUsageBarProps> = ({
   const pctOf = (bytes: number) => Math.max(0, (bytes / denom) * 100);
 
   const resPct = pctOf(resourcesBytes);
-  const embPct = pctOf(embeddedMediaBytes);
   const otherPct = pctOf(otherSlotsBytes);
   const otherSitePct = pctOf(otherBrowserDataBytes);
   const codePct = pctOf(projectCodeBytes);
 
   const badgeClass =
-    status === 'full'
+    status === 'full' || status === 'danger'
       ? 'bg-red-100 text-red-700 border-red-300 dark:bg-red-500/20 dark:text-red-300 dark:border-red-500/40'
-      : status === 'danger'
-        ? 'bg-red-100 text-red-700 border-red-300 dark:bg-red-500/20 dark:text-red-300 dark:border-red-500/40'
-        : status === 'warning'
-          ? 'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-500/20 dark:text-amber-300 dark:border-amber-500/40'
-          : 'bg-blue-100 text-blue-700 border-blue-200 dark:bg-blue-500/20 dark:text-blue-300 dark:border-blue-500/40';
-
-  if (compact) {
-    const barColor =
-      status === 'full' || status === 'danger'
-        ? 'bg-red-500'
-        : status === 'warning'
-          ? 'bg-amber-500'
-          : 'bg-blue-500';
-    return (
-      <div className="space-y-1">
-        <div className="flex items-center justify-between text-[11px]">
-          <span className="flex items-center gap-1 font-medium" style={{ color: 'var(--ide-text-muted)' }}>
-            <HardDrive className="w-3 h-3" />
-            <span>Save Space</span>
-          </span>
-          <span className="font-mono font-semibold">
-            {formatByteSize(totalUsedBytes)} / {formatByteSize(limitBytes)} ({roundedPct}%)
-          </span>
-        </div>
-        <div className="h-1.5 w-full rounded-full overflow-hidden bg-slate-200 dark:bg-slate-700">
-          <div
-            className={`h-full transition-all duration-300 ${barColor}`}
-            style={{ width: `${clampedDisplayPct}%` }}
-          />
-        </div>
-      </div>
-    );
-  }
+      : status === 'warning'
+        ? 'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-500/20 dark:text-amber-300 dark:border-amber-500/40'
+        : 'bg-blue-100 text-blue-700 border-blue-200 dark:bg-blue-500/20 dark:text-blue-300 dark:border-blue-500/40';
 
   return (
     <div
@@ -85,18 +51,16 @@ export const StorageUsageBar: React.FC<StorageUsageBarProps> = ({
         borderColor: 'var(--ide-border-subtle)',
       }}
     >
-      {/* Top row: Title + Usage summary + Percentage pill */}
+      {/* Top row: Title + Usage summary + Manage & Percentage pills */}
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="flex items-center gap-2">
           <HardDrive
             className={`w-4 h-4 flex-shrink-0 ${
-              isFull
+              isFull || status === 'danger'
                 ? 'text-red-500'
-                : status === 'danger'
-                  ? 'text-red-500'
-                  : status === 'warning'
-                    ? 'text-amber-500'
-                    : 'text-blue-500'
+                : status === 'warning'
+                  ? 'text-amber-500'
+                  : 'text-blue-500'
             }`}
           />
           <span className="text-xs font-semibold">Browser Save Space</span>
@@ -153,13 +117,6 @@ export const StorageUsageBar: React.FC<StorageUsageBarProps> = ({
             style={{ width: `${Math.max(resPct, 0.8)}%` }}
           />
         )}
-        {embeddedMediaBytes > 0 && (
-          <div
-            title={`Embedded Image/Sound controls: ${formatByteSize(embeddedMediaBytes)}`}
-            className="h-full transition-all duration-300 bg-fuchsia-500"
-            style={{ width: `${Math.max(embPct, 0.8)}%` }}
-          />
-        )}
         {otherSlotsBytes > 0 && (
           <div
             title={`Other Saved Projects in Browser: ${formatByteSize(otherSlotsBytes)}`}
@@ -169,7 +126,7 @@ export const StorageUsageBar: React.FC<StorageUsageBarProps> = ({
         )}
         {otherBrowserDataBytes > 0 && (
           <div
-            title={`Other App/Site Browser Data (e.g. Storage controls or sibling pages on this domain): ${formatByteSize(otherBrowserDataBytes)}`}
+            title={`Other App/Site Browser Data: ${formatByteSize(otherBrowserDataBytes)}`}
             className="h-full transition-all duration-300 bg-sky-400"
             style={{ width: `${Math.max(otherSitePct, 0.5)}%` }}
           />
@@ -189,12 +146,6 @@ export const StorageUsageBar: React.FC<StorageUsageBarProps> = ({
           <span className={`w-2 h-2 rounded-full ${isFull ? 'bg-red-500' : 'bg-blue-500'}`} />
           <span>Resources: {formatByteSize(resourcesBytes)}</span>
         </span>
-        {embeddedMediaBytes > 0 && (
-          <span className="inline-flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-fuchsia-500" />
-            <span>Embedded Image/Sound: {formatByteSize(embeddedMediaBytes)}</span>
-          </span>
-        )}
         {otherSlotsBytes > 0 && (
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2 h-2 rounded-full bg-amber-500" />
@@ -221,7 +172,7 @@ export const StorageUsageBar: React.FC<StorageUsageBarProps> = ({
         <div className="px-3 py-2 rounded-lg bg-red-50 text-red-800 border border-red-200 dark:bg-red-500/15 dark:text-red-200 dark:border-red-500/40 text-xs flex items-start gap-2">
           <Ban className="w-4 h-4 flex-shrink-0 mt-0.5 text-red-500" />
           <span>
-            <strong>Storage space is full!</strong> Uploading new files is disabled. Delete unused resources or old saved projects in <strong>Projects</strong> to free up space.
+            <strong>Storage space is full!</strong> Uploading new files is disabled. Delete unused resources or click <strong>Manage</strong> to free up browser storage.
           </span>
         </div>
       ) : status === 'danger' || status === 'warning' ? (

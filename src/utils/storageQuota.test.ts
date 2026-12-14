@@ -63,9 +63,8 @@ describe('storageQuota', () => {
     expect(estimateDataUrlDecodedBytes(sampleDataUrl)).toBe(3000);
   });
 
-  it('breaks down resources, embedded control media, code, and other slots', () => {
+  it('breaks down resources, code, other slots, and other browser data', () => {
     const resDataUrl = `data:image/png;base64,${'A'.repeat(100_000)}`;
-    const embDataUrl = `data:audio/mpeg;base64,${'B'.repeat(50_000)}`;
     const project = makeProject({
       resources: [
         {
@@ -94,7 +93,7 @@ describe('storageQuota', () => {
               width: 0,
               height: 0,
               zIndex: 1,
-              props: { src: embDataUrl, volume: 0.7, loop: true },
+              props: { src: '/vp_resources/hero.png', volume: 0.7, loop: true },
             },
           ],
           code: 'from vp import form\n',
@@ -109,13 +108,11 @@ describe('storageQuota', () => {
     });
 
     expect(b.resourcesBytes).toBeGreaterThan(100_000);
-    expect(b.embeddedMediaBytes).toBe(embDataUrl.length);
     expect(b.otherSlotsBytes).toBe(200_000);
     expect(b.otherBrowserDataBytes).toBe(84);
     expect(b.projectCodeBytes).toBeGreaterThan(0);
     expect(b.totalUsedBytes).toBe(
       b.resourcesBytes +
-        b.embeddedMediaBytes +
         b.projectCodeBytes +
         b.otherSlotsBytes +
         b.otherBrowserDataBytes
@@ -151,7 +148,7 @@ describe('storageQuota', () => {
     expect(full.remainingBytes).toBe(0);
   });
 
-  it('evaluates fit checks including replacing an existing embedded media prop', () => {
+  it('evaluates fit checks against remaining storage', () => {
     const project = makeProject();
     const breakdown = calculateStorageBreakdown(project, null, {
       limitBytes: BROWSER_STORAGE_LIMIT_BYTES,
@@ -165,10 +162,6 @@ describe('storageQuota', () => {
     const overflows = canFitInStorage(breakdown, 800_000);
     expect(overflows.fits).toBe(false);
     expect(overflows.overageBytes).toBeGreaterThan(0);
-
-    // Replacing a 500 KB existing embedded image frees its space first
-    const fitsWithReplace = canFitInStorage(breakdown, 800_000, 500_000);
-    expect(fitsWithReplace.fits).toBe(true);
   });
 
   it('lists, classifies, and safely deletes non-slot browser storage keys', () => {

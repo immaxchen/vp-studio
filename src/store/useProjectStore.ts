@@ -14,6 +14,10 @@ import {
   createStarterFormCode,
   ensureEventHandler,
   renameControlInCode,
+  renameCrossFormControlInCode,
+  renameFormInCode,
+  renameModuleInCode,
+  renameResourceInCode,
 } from '../utils/codeGen';
 import { generateId } from './storageService';
 
@@ -84,7 +88,6 @@ interface ProjectStoreState {
 
   // Runtime & Debugger state
   pyodideStatus: 'idle' | 'loading' | 'ready' | 'error';
-  pyodideError: string | null;
   packageLoadStatus: { loading: string[]; loaded: string[]; error: string | null };
   isRunning: boolean;
   isDebugging: boolean;
@@ -110,9 +113,8 @@ interface ProjectStoreState {
 
   // Project lifecycle
   loadProject: (project: VPProject, slotId?: string | null) => void;
-  newBlankProject: () => void;
-  setProjectName: (name: string) => void;
   markSaved: (slotId: string, name?: string) => void;
+  syncRenamedSlotName: (slotId: string, newName: string) => void;
 
   // History
   pushHistory: () => void;
@@ -127,7 +129,7 @@ interface ProjectStoreState {
 
   // Form operations
   addForm: (name: string, title?: string) => void;
-  renameForm: (formId: string, newName: string) => void;
+  renameForm: (formId: string, newName: string) => { updatedRefs: number };
   deleteForm: (formId: string) => void;
   setStartupForm: (formId: string) => void;
   updateFormProps: (formId: string, patch: Partial<Pick<FormDef, 'title' | 'width' | 'height' | 'bgColor'>>) => void;
@@ -135,7 +137,7 @@ interface ProjectStoreState {
 
   // Module operations
   addModule: (name: string) => void;
-  renameModule: (moduleId: string, newName: string) => void;
+  renameModule: (moduleId: string, newName: string) => { updatedRefs: number };
   deleteModule: (moduleId: string) => void;
   updateModuleCode: (moduleId: string, code: string) => void;
 
@@ -144,9 +146,9 @@ interface ProjectStoreState {
   removeProjectPackage: (pkgName: string) => void;
   setPackageLoadStatus: (status: { loading: string[]; loaded: string[]; error: string | null }) => void;
 
-  // Embedded project resources
+  // Project resources
   addResource: (resource: Omit<ResourceDef, 'id'>) => ResourceDef;
-  renameResource: (resourceId: string, newName: string) => void;
+  renameResource: (resourceId: string, newName: string) => { updatedProps: number; updatedCode: number };
   deleteResource: (resourceId: string) => void;
 
   // Control operations
@@ -202,7 +204,7 @@ interface ProjectStoreState {
   bumpStorageRevision: () => void;
 
   // Runtime & Debug
-  setPyodideStatus: (status: 'idle' | 'loading' | 'ready' | 'error', error?: string | null) => void;
+  setPyodideStatus: (status: 'idle' | 'loading' | 'ready' | 'error') => void;
   setRunState: (isRunning: boolean, isDebugging?: boolean) => void;
   setDebugPause: (pause: DebugPauseState | null) => void;
   toggleBreakpoint: (fileName: string, lineNumber: number) => void;
@@ -236,7 +238,6 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
   editorJumpTarget: null,
 
   pyodideStatus: 'idle',
-  pyodideError: null,
   packageLoadStatus: { loading: [], loaded: [], error: null },
   isRunning: false,
   isDebugging: false,
@@ -287,18 +288,6 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
     });
   },
 
-  newBlankProject: () => {
-    const blank = createBlankProject('Untitled Project');
-    get().loadProject(blank, null);
-  },
-
-  setProjectName: (name) => {
-    set((s) => ({
-      project: { ...s.project, name, updatedAt: new Date().toISOString() },
-      isDirty: true,
-    }));
-  },
-
   markSaved: (slotId, name) => {
     set((s) => ({
       currentSlotId: slotId,
@@ -309,6 +298,19 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
         updatedAt: new Date().toISOString(),
       },
     }));
+  },
+
+  syncRenamedSlotName: (slotId, newName) => {
+    set((s) => {
+      if (s.currentSlotId !== slotId) return s;
+      return {
+        project: {
+          ...s.project,
+          name: newName,
+          updatedAt: new Date().toISOString(),
+        },
+      };
+    });
   },
 
   pushHistory: () => {
@@ -387,15 +389,50 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
   },
 
   renameForm: (formId, newName) => {
+    const target = get().project.forms.find((f) => f.id === formId);
+    const trimmed = newName.trim();
+    if (!target || !trimmed || target.name === trimmed) return { updatedRefs: 0 };
+
     get().pushHistory();
-    set((s) => ({
-      project: {
-        ...s.project,
-        forms: s.project.forms.map((f) => (f.id === formId ? { ...f, name: newName } : f)),
-        updatedAt: new Date().toISOString(),
-      },
-      isDirty: true,
-    }));
+    const oldName = target.name;
+    let updatedRefs = 0;
+
+    set((s) => {
+      const nextForms = s.project.forms.map((f) => {
+        const res = renameFormInCode(f.code, oldName, trimmed);
+        updatedRefs += res.count;
+        return {
+          ...f,
+          name: f.id === formId ? trimmed : f.name,
+          code: res.code,
+        };
+      });
+      const nextModules = s.project.modules.map((m) => {
+        const res = renameFormInCode(m.code, oldName, trimmed);
+        updatedRefs += res.count;
+        return { ...m, code: res.code };
+      });
+      const oldBpKey = `${oldName}.py`;
+      const newBpKey = `${trimmed}.py`;
+      let nextBreakpoints = s.breakpoints;
+      if (s.breakpoints[oldBpKey]) {
+        const { [oldBpKey]: lines, ...rest } = s.breakpoints;
+        nextBreakpoints = { ...rest, [newBpKey]: lines };
+      }
+
+      return {
+        project: {
+          ...s.project,
+          forms: nextForms,
+          modules: nextModules,
+          updatedAt: new Date().toISOString(),
+        },
+        breakpoints: nextBreakpoints,
+        isDirty: true,
+      };
+    });
+
+    return { updatedRefs };
   },
 
   deleteForm: (formId) => {
@@ -473,16 +510,50 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
   },
 
   renameModule: (moduleId, rawName) => {
+    const target = get().project.modules.find((m) => m.id === moduleId);
+    const trimmed = rawName.trim();
+    if (!target || !trimmed) return { updatedRefs: 0 };
+    const name = trimmed.endsWith('.py') ? trimmed : `${trimmed}.py`;
+    if (target.name === name) return { updatedRefs: 0 };
+
     get().pushHistory();
-    const name = rawName.endsWith('.py') ? rawName : `${rawName}.py`;
-    set((s) => ({
-      project: {
-        ...s.project,
-        modules: s.project.modules.map((m) => (m.id === moduleId ? { ...m, name } : m)),
-        updatedAt: new Date().toISOString(),
-      },
-      isDirty: true,
-    }));
+    const oldName = target.name;
+    let updatedRefs = 0;
+
+    set((s) => {
+      const nextForms = s.project.forms.map((f) => {
+        const res = renameModuleInCode(f.code, oldName, name);
+        updatedRefs += res.count;
+        return { ...f, code: res.code };
+      });
+      const nextModules = s.project.modules.map((m) => {
+        const res = renameModuleInCode(m.code, oldName, name);
+        updatedRefs += res.count;
+        return {
+          ...m,
+          name: m.id === moduleId ? name : m.name,
+          code: res.code,
+        };
+      });
+      let nextBreakpoints = s.breakpoints;
+      if (s.breakpoints[oldName]) {
+        const { [oldName]: lines, ...rest } = s.breakpoints;
+        nextBreakpoints = { ...rest, [name]: lines };
+      }
+
+      return {
+        project: {
+          ...s.project,
+          forms: nextForms,
+          modules: nextModules,
+          updatedAt: new Date().toISOString(),
+        },
+        breakpoints: nextBreakpoints,
+        isDirty: true,
+      };
+    });
+
+    return { updatedRefs };
   },
 
   deleteModule: (moduleId) => {
@@ -568,19 +639,64 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
   },
 
   renameResource: (resourceId, newName) => {
+    const target = (get().project.resources ?? []).find((r) => r.id === resourceId);
     const trimmed = newName.trim();
-    if (!trimmed) return;
+    if (!target || !trimmed || target.name === trimmed) {
+      return { updatedProps: 0, updatedCode: 0 };
+    }
+
     get().pushHistory();
-    set((s) => ({
-      project: {
-        ...s.project,
-        resources: (s.project.resources ?? []).map((r) =>
-          r.id === resourceId ? { ...r, name: trimmed } : r
-        ),
-        updatedAt: new Date().toISOString(),
-      },
-      isDirty: true,
-    }));
+    const oldName = target.name;
+    const oldPath = `/vp_resources/${oldName}`;
+    const newPath = `/vp_resources/${trimmed}`;
+    let updatedProps = 0;
+    let updatedCode = 0;
+
+    set((s) => {
+      const nextForms = s.project.forms.map((f) => {
+        const codeRes = renameResourceInCode(f.code, oldName, trimmed);
+        updatedCode += codeRes.count;
+
+        const nextControls = f.controls.map((c) => {
+          if (!c.props) return c;
+          let propChanged = false;
+          const nextProps = { ...c.props };
+          for (const [k, v] of Object.entries(nextProps)) {
+            if (typeof v !== 'string') continue;
+            const trimmedVal = v.trim();
+            if (trimmedVal === oldPath || (k === 'src' && trimmedVal === oldName)) {
+              nextProps[k] = newPath;
+              propChanged = true;
+              updatedProps++;
+            }
+          }
+          return propChanged ? { ...c, props: nextProps } : c;
+        });
+
+        return { ...f, controls: nextControls, code: codeRes.code };
+      });
+
+      const nextModules = s.project.modules.map((m) => {
+        const codeRes = renameResourceInCode(m.code, oldName, trimmed);
+        updatedCode += codeRes.count;
+        return { ...m, code: codeRes.code };
+      });
+
+      return {
+        project: {
+          ...s.project,
+          forms: nextForms,
+          modules: nextModules,
+          resources: (s.project.resources ?? []).map((r) =>
+            r.id === resourceId ? { ...r, name: trimmed } : r
+          ),
+          updatedAt: new Date().toISOString(),
+        },
+        isDirty: true,
+      };
+    });
+
+    return { updatedProps, updatedCode };
   },
 
   deleteResource: (resourceId) => {
@@ -728,30 +844,46 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
 
     get().pushHistory();
     const oldName = ctrl.name;
-    const updatedCode = renameControlInCode(activeForm.code, oldName, newName);
+    const updatedActiveCode = renameControlInCode(activeForm.code, oldName, newName);
 
-    // Count how many references changed for subtle user feedback
+    // Count how many direct `form.<name>` references changed on the active form
     const refRegex = new RegExp(`(?<![A-Za-z0-9_])form\\s*\\.\\s*${newName}(?![A-Za-z0-9_])`, 'g');
     const oldMatches = (activeForm.code.match(new RegExp(`(?<![A-Za-z0-9_])form\\s*\\.\\s*${oldName}(?![A-Za-z0-9_])`, 'g')) ?? []).length;
-    const newMatches = (updatedCode.match(refRegex) ?? []).length;
-    const renamedCount = Math.max(0, Math.min(oldMatches, newMatches));
+    const newMatches = (updatedActiveCode.match(refRegex) ?? []).length;
+    let renamedCount = Math.max(0, Math.min(oldMatches, newMatches));
 
-    set((s) => ({
-      project: {
-        ...s.project,
-        forms: s.project.forms.map((f) =>
-          f.id === activeForm.id
-            ? {
-                ...f,
-                code: updatedCode,
-                controls: f.controls.map((c) => (c.id === controlId ? { ...c, name: newName } : c)),
-              }
-            : f
-        ),
-        updatedAt: new Date().toISOString(),
-      },
-      isDirty: true,
-    }));
+    set((s) => {
+      const nextForms = s.project.forms.map((f) => {
+        if (f.id === activeForm.id) {
+          const cross = renameCrossFormControlInCode(updatedActiveCode, activeForm.name, oldName, newName);
+          renamedCount += cross.count;
+          return {
+            ...f,
+            code: cross.code,
+            controls: f.controls.map((c) => (c.id === controlId ? { ...c, name: newName } : c)),
+          };
+        }
+        const cross = renameCrossFormControlInCode(f.code, activeForm.name, oldName, newName);
+        renamedCount += cross.count;
+        return cross.count > 0 ? { ...f, code: cross.code } : f;
+      });
+
+      const nextModules = s.project.modules.map((m) => {
+        const cross = renameCrossFormControlInCode(m.code, activeForm.name, oldName, newName);
+        renamedCount += cross.count;
+        return cross.count > 0 ? { ...m, code: cross.code } : m;
+      });
+
+      return {
+        project: {
+          ...s.project,
+          forms: nextForms,
+          modules: nextModules,
+          updatedAt: new Date().toISOString(),
+        },
+        isDirty: true,
+      };
+    });
 
     return { renamedCount };
   },
@@ -925,7 +1057,7 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
     })),
   bumpStorageRevision: () => set((s) => ({ storageRevision: s.storageRevision + 1 })),
 
-  setPyodideStatus: (status, error = null) => set({ pyodideStatus: status, pyodideError: error }),
+  setPyodideStatus: (status) => set({ pyodideStatus: status }),
   setRunState: (isRunning, isDebugging = false) =>
     set({
       isRunning,

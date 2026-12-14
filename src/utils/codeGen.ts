@@ -171,41 +171,28 @@ export function ensureEventHandler(
   return { code: updated, lineNumber: passLine, created: true };
 }
 
-/**
- * Safely renames `form.<oldName>` references to `form.<newName>` in Python code,
- * skipping comments and string literals (while still refactoring inside f-string {expressions}
- * or standard Python code tokens).
- */
-export function renameControlInCode(
-  code: string,
-  oldName: string,
-  newName: string
-): string {
-  if (!oldName || !newName || oldName === newName) return code;
+function escapeRegExp(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
 
-  // Tokenize Python into comments, strings, and code chunks so we never corrupt plain strings/comments
+/**
+ * Walks Python source while preserving comments and string literals, calling:
+ * - `transformCode(chunk)` on code segments (and inside f-string `{...}` expressions)
+ * - optional `transformString(rawStr)` on string literals
+ */
+function transformPythonSource(
+  code: string,
+  transformCode: (chunk: string) => string,
+  transformString?: (rawStr: string) => string
+): string {
   let result = '';
   let i = 0;
   const len = code.length;
-
-  const replaceInChunk = (chunk: string): string => {
-    const formAttrPattern = new RegExp(
-      `(?<![A-Za-z0-9_])(form\\s*\\.\\s*)${oldName}(?![A-Za-z0-9_])`,
-      'g'
-    );
-    const handlerFnPattern = new RegExp(
-      `(?<![A-Za-z0-9_])(def\\s+handle_)${oldName}(_[a-z0-9_]+\\s*\\()`,
-      'g'
-    );
-    return chunk
-      .replace(formAttrPattern, `$1${newName}`)
-      .replace(handlerFnPattern, `$1${newName}$2`);
-  };
-
   let codeBuffer = '';
+
   const flushBuffer = () => {
     if (codeBuffer) {
-      result += replaceInChunk(codeBuffer);
+      result += transformCode(codeBuffer);
       codeBuffer = '';
     }
   };
@@ -267,15 +254,14 @@ export function renameControlInCode(
         i += 1;
       }
 
-      const rawStr = code.slice(startIdx, i);
+      let rawStr = code.slice(startIdx, i);
       if (isFString) {
-        // Refactor expressions inside { ... } within f-strings
-        result += rawStr.replace(/\{([^{}]+)\}/g, (full, expr) => {
-          return `{${replaceInChunk(expr)}}`;
-        });
-      } else {
-        result += rawStr;
+        rawStr = rawStr.replace(/\{([^{}]+)\}/g, (_full, expr) => `{${transformCode(expr)}}`);
       }
+      if (transformString) {
+        rawStr = transformString(rawStr);
+      }
+      result += rawStr;
       continue;
     }
 
@@ -285,6 +271,221 @@ export function renameControlInCode(
 
   flushBuffer();
   return result;
+}
+
+/**
+ * Safely renames `form.<oldName>` references (and `def handle_<oldName>_...`)
+ * to `form.<newName>` in Python code, skipping comments and non-f-string literals.
+ */
+export function renameControlInCode(
+  code: string,
+  oldName: string,
+  newName: string
+): string {
+  if (!oldName || !newName || oldName === newName) return code;
+  const esc = escapeRegExp(oldName);
+  const formAttrPattern = new RegExp(`(?<![A-Za-z0-9_])(form\\s*\\.\\s*)${esc}(?![A-Za-z0-9_])`, 'g');
+  const handlerFnPattern = new RegExp(
+    `(?<![A-Za-z0-9_])(def\\s+handle_)${esc}(_[a-z0-9_]+\\s*\\()`,
+    'g'
+  );
+  return transformPythonSource(code, (chunk) =>
+    chunk.replace(formAttrPattern, `$1${newName}`).replace(handlerFnPattern, `$1${newName}$2`)
+  );
+}
+
+/**
+ * Updates cross-form control accesses like `app.forms["quiz_form"].lbl_score`
+ * when a control on `formName` is renamed.
+ */
+export function renameCrossFormControlInCode(
+  code: string,
+  formName: string,
+  oldControlName: string,
+  newControlName: string
+): { code: string; count: number } {
+  if (!formName || !oldControlName || !newControlName || oldControlName === newControlName) {
+    return { code, count: 0 };
+  }
+  const escForm = escapeRegExp(formName);
+  const escCtrl = escapeRegExp(oldControlName);
+  const pattern = new RegExp(
+    `(app\\s*\\.\\s*forms\\s*\\[\\s*['"]${escForm}['"]\\s*\\]\\s*\\.\\s*)${escCtrl}(?![A-Za-z0-9_])`,
+    'g'
+  );
+  let count = 0;
+  const updated = code.replace(pattern, (_m, prefix) => {
+    count++;
+    return `${prefix}${newControlName}`;
+  });
+  return { code: updated, count };
+}
+
+/**
+ * Updates references to a renamed Form across Python code:
+ * `app.show("old")`, `app.forms["old"]`, `app.forms.get("old")`, and starter header comment.
+ */
+export function renameFormInCode(
+  code: string,
+  oldFormName: string,
+  newFormName: string
+): { code: string; count: number } {
+  if (!oldFormName || !newFormName || oldFormName === newFormName) {
+    return { code, count: 0 };
+  }
+  const esc = escapeRegExp(oldFormName);
+  let count = 0;
+
+  const showRe = new RegExp(`(app\\s*\\.\\s*show\\s*\\(\\s*)(['"])${esc}\\2`, 'g');
+  const formsIdxRe = new RegExp(`(app\\s*\\.\\s*forms\\s*\\[\\s*)(['"])${esc}\\2`, 'g');
+  const formsGetRe = new RegExp(`(app\\s*\\.\\s*forms\\s*\\.\\s*get\\s*\\(\\s*)(['"])${esc}\\2`, 'g');
+
+  // Replace only outside comments (line-by-line stripping comment tail safely via regex on non-comment parts)
+  const lines = code.split('\n').map((line, idx) => {
+    if (idx === 0 && line.startsWith(`# ${oldFormName} `)) {
+      return `# ${newFormName}${line.slice(oldFormName.length + 2)}`;
+    }
+    if (line.trimStart().startsWith('#')) return line;
+    return line
+      .replace(showRe, (_m, p1, q) => {
+        count++;
+        return `${p1}${q}${newFormName}${q}`;
+      })
+      .replace(formsIdxRe, (_m, p1, q) => {
+        count++;
+        return `${p1}${q}${newFormName}${q}`;
+      })
+      .replace(formsGetRe, (_m, p1, q) => {
+        count++;
+        return `${p1}${q}${newFormName}${q}`;
+      });
+  });
+
+  return { code: lines.join('\n'), count };
+}
+
+/**
+ * Updates imports & module attribute usages when a shared Python module (`helpers.py`) is renamed.
+ */
+export function renameModuleInCode(
+  code: string,
+  oldModuleName: string,
+  newModuleName: string
+): { code: string; count: number } {
+  const oldStem = oldModuleName.replace(/\.py$/i, '').trim();
+  const newStem = newModuleName.replace(/\.py$/i, '').trim();
+  if (!oldStem || !newStem || oldStem === newStem) {
+    return { code, count: 0 };
+  }
+
+  const esc = escapeRegExp(oldStem);
+  let count = 0;
+  let hasBareImport = false;
+
+  // Step 1: Update import statements line-by-line (safe from strings/comments)
+  const fromRe = new RegExp(`^(\\s*from\\s+)${esc}(\\s+import\\b.*)$`);
+  const importLineRe = /^(\s*import\s+)(.+)$/;
+
+  const updatedImportLines = code.split('\n').map((line) => {
+    if (line.trimStart().startsWith('#')) {
+      if (line.includes(`: ${oldStem}.py`)) {
+        return line.replace(`: ${oldStem}.py`, `: ${newStem}.py`);
+      }
+      return line;
+    }
+
+    // Preserve inline trailing comment if any
+    const hashIdx = line.indexOf('#');
+    const codePart = hashIdx >= 0 ? line.slice(0, hashIdx) : line;
+    const commentPart = hashIdx >= 0 ? line.slice(hashIdx) : '';
+
+    if (fromRe.test(codePart)) {
+      count++;
+      return codePart.replace(fromRe, `$1${newStem}$2`) + commentPart;
+    }
+
+    const impMatch = codePart.match(importLineRe);
+    if (impMatch) {
+      const items = impMatch[2].split(',');
+      let changed = false;
+      const nextItems = items.map((rawItem) => {
+        const asMatch = rawItem.match(new RegExp(`^(\\s*)${esc}(\\s+as\\s+[A-Za-z_][A-Za-z0-9_]*\\s*)$`));
+        if (asMatch) {
+          changed = true;
+          count++;
+          return `${asMatch[1]}${newStem}${asMatch[2]}`;
+        }
+        const bareMatch = rawItem.match(new RegExp(`^(\\s*)${esc}(\\s*)$`));
+        if (bareMatch) {
+          changed = true;
+          hasBareImport = true;
+          count++;
+          return `${bareMatch[1]}${newStem}${bareMatch[2]}`;
+        }
+        return rawItem;
+      });
+      if (changed) {
+        return `${impMatch[1]}${nextItems.join(',')}${commentPart}`;
+      }
+    }
+
+    return line;
+  });
+
+  let nextCode = updatedImportLines.join('\n');
+
+  // Step 2: If the file had a bare `import <oldStem>`, update `<oldStem>.member` calls cleanly
+  if (hasBareImport) {
+    const attrRe = new RegExp(`(?<![A-Za-z0-9_.])${esc}(\\s*\\.)`, 'g');
+    nextCode = transformPythonSource(nextCode, (chunk) =>
+      chunk.replace(attrRe, (_m, dot) => {
+        count++;
+        return `${newStem}${dot}`;
+      })
+    );
+  }
+
+  return { code: nextCode, count };
+}
+
+/**
+ * Updates references to a renamed Project Resource across Python code:
+ * `resources.path("old")`, `resources.text("old")`, `resources.bytes("old")`,
+ * and string literals `"/vp_resources/old"`.
+ */
+export function renameResourceInCode(
+  code: string,
+  oldName: string,
+  newName: string
+): { code: string; count: number } {
+  if (!oldName || !newName || oldName === newName) {
+    return { code, count: 0 };
+  }
+  const esc = escapeRegExp(oldName);
+  let count = 0;
+
+  // 1. Update `resources.path/text/bytes("oldName")`
+  const resCallRe = new RegExp(
+    `(resources\\s*\\.\\s*(?:path|text|bytes)\\s*\\(\\s*)(['"])${esc}\\2`,
+    'g'
+  );
+  // 2. Update literal `"/vp_resources/oldName"` anywhere in non-comment strings
+  const vpPathRe = new RegExp(`(['"])(/vp_resources/)${esc}\\1`, 'g');
+
+  const lines = code.split('\n').map((line) => {
+    if (line.trimStart().startsWith('#')) return line;
+    return line
+      .replace(resCallRe, (_m, prefix, q) => {
+        count++;
+        return `${prefix}${q}${newName}${q}`;
+      })
+      .replace(vpPathRe, (_m, q, dir) => {
+        count++;
+        return `${q}${dir}${newName}${q}`;
+      });
+  });
+
+  return { code: lines.join('\n'), count };
 }
 
 export function createStarterFormCode(formTitle: string): string {

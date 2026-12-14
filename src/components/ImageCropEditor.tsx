@@ -1,11 +1,14 @@
-import React, { useRef } from 'react';
-import { RotateCcw } from 'lucide-react';
+import React, { useMemo, useRef, useState } from 'react';
+import { Lock, RotateCcw, Unlock } from 'lucide-react';
 import {
-  clampCropRect,
+  computeAspectCropRect,
   computeCropPixels,
+  CropCornerHandle,
+  FormDimensionHint,
   FULL_CROP,
   ImageCropRect,
   isCropped,
+  resizeCropRect,
 } from '../utils/mediaOptimizer';
 
 interface ImageCropEditorProps {
@@ -13,19 +16,63 @@ interface ImageCropEditorProps {
   origWidth: number;
   origHeight: number;
   crop: ImageCropRect;
+  formHint?: FormDimensionHint;
   onChange: (next: ImageCropRect) => void;
 }
 
-type DragHandle = 'move' | 'nw' | 'ne' | 'sw' | 'se';
+type DragHandle = 'move' | CropCornerHandle;
+
+interface CropPreset {
+  id: string;
+  label: string;
+  ratio: number | null;
+  title?: string;
+}
 
 export const ImageCropEditor: React.FC<ImageCropEditorProps> = ({
   src,
   origWidth,
   origHeight,
   crop,
+  formHint,
   onChange,
 }) => {
   const frameRef = useRef<HTMLDivElement>(null);
+  const [lockAspect, setLockAspect] = useState(false);
+  const [lockedAspectValue, setLockedAspectValue] = useState<number | null>(null);
+
+  const currentPixelAspect =
+    origWidth > 0 && origHeight > 0 && crop.height > 0
+      ? (crop.width * origWidth) / (crop.height * origHeight)
+      : 1;
+
+  const presets = useMemo<CropPreset[]>(() => {
+    const list: CropPreset[] = [{ id: 'full', label: 'Full', ratio: null, title: 'Use full image' }];
+    if (formHint && formHint.width > 0 && formHint.height > 0) {
+      list.push({
+        id: 'form',
+        label: 'Form',
+        ratio: formHint.width / formHint.height,
+        title: `Match form aspect ratio (${formHint.width}×${formHint.height})`,
+      });
+    }
+    if (formHint?.controlWidth && formHint?.controlHeight && formHint.controlWidth > 0 && formHint.controlHeight > 0) {
+      list.push({
+        id: 'control',
+        label: 'Control',
+        ratio: formHint.controlWidth / formHint.controlHeight,
+        title: `Match Image control aspect ratio (${formHint.controlWidth}×${formHint.controlHeight})`,
+      });
+    }
+    list.push(
+      { id: '1:1', label: '1:1', ratio: 1, title: 'Square (1:1)' },
+      { id: '4:3', label: '4:3', ratio: 4 / 3, title: 'Standard (4:3)' },
+      { id: '16:9', label: '16:9', ratio: 16 / 9, title: 'Widescreen (16:9)' }
+    );
+    return list;
+  }, [formHint]);
+
+  const activeAspectForDrag = lockAspect ? (lockedAspectValue ?? currentPixelAspect) : null;
 
   const startDrag = (handle: DragHandle, e: React.PointerEvent) => {
     e.preventDefault();
@@ -38,11 +85,13 @@ export const ImageCropEditor: React.FC<ImageCropEditorProps> = ({
     const startClientX = e.clientX;
     const startClientY = e.clientY;
     const initial = { ...crop };
-    const minFrac = 0.08;
+    const dragLockedAspect = activeAspectForDrag;
 
     const onMove = (ev: PointerEvent) => {
-      const dx = (ev.clientX - startClientX) / rect.width;
-      const dy = (ev.clientY - startClientY) / rect.height;
+      const dxPx = ev.clientX - startClientX;
+      const dyPx = ev.clientY - startClientY;
+      const dx = dxPx / rect.width;
+      const dy = dyPx / rect.height;
 
       if (handle === 'move') {
         const nx = Math.max(0, Math.min(1 - initial.width, initial.x + dx));
@@ -51,31 +100,17 @@ export const ImageCropEditor: React.FC<ImageCropEditorProps> = ({
         return;
       }
 
-      let left = initial.x;
-      let top = initial.y;
-      let right = initial.x + initial.width;
-      let bottom = initial.y + initial.height;
-
-      if (handle === 'nw' || handle === 'sw') {
-        left = Math.max(0, Math.min(right - minFrac, initial.x + dx));
-      }
-      if (handle === 'ne' || handle === 'se') {
-        right = Math.min(1, Math.max(left + minFrac, initial.x + initial.width + dx));
-      }
-      if (handle === 'nw' || handle === 'ne') {
-        top = Math.max(0, Math.min(bottom - minFrac, initial.y + dy));
-      }
-      if (handle === 'sw' || handle === 'se') {
-        bottom = Math.min(1, Math.max(top + minFrac, initial.y + initial.height + dy));
-      }
-
       onChange(
-        clampCropRect({
-          x: left,
-          y: top,
-          width: right - left,
-          height: bottom - top,
-        })
+        resizeCropRect(
+          initial,
+          handle,
+          dx,
+          dy,
+          origWidth,
+          origHeight,
+          dragLockedAspect,
+          Math.abs(dxPx) >= Math.abs(dyPx)
+        )
       );
     };
 
@@ -88,31 +123,24 @@ export const ImageCropEditor: React.FC<ImageCropEditorProps> = ({
     window.addEventListener('pointerup', onUp);
   };
 
-  const applyAspectPreset = (aspectRatio: number | null) => {
-    if (!aspectRatio || origWidth <= 0 || origHeight <= 0) {
+  const applyAspectPreset = (preset: CropPreset) => {
+    if (!preset.ratio) {
       onChange({ ...FULL_CROP });
+      if (lockAspect && origWidth > 0 && origHeight > 0) {
+        setLockedAspectValue(origWidth / origHeight);
+      }
       return;
     }
-    const imgAspect = origWidth / origHeight;
-    let w = 1;
-    let h = 1;
-    if (imgAspect > aspectRatio) {
-      // Image is wider than target aspect -> trim left/right
-      w = aspectRatio / imgAspect;
-      h = 1;
-    } else {
-      // Image is taller -> trim top/bottom
-      w = 1;
-      h = imgAspect / aspectRatio;
+    const nextCrop = computeAspectCropRect(origWidth, origHeight, preset.ratio);
+    onChange(nextCrop);
+    if (lockAspect) {
+      setLockedAspectValue(preset.ratio);
     }
-    onChange(
-      clampCropRect({
-        x: (1 - w) / 2,
-        y: (1 - h) / 2,
-        width: w,
-        height: h,
-      })
-    );
+  };
+
+  const handleToggleLock = (checked: boolean) => {
+    setLockAspect(checked);
+    setLockedAspectValue(checked ? currentPixelAspect : null);
   };
 
   const cropPx = computeCropPixels(origWidth, origHeight, crop);
@@ -120,38 +148,70 @@ export const ImageCropEditor: React.FC<ImageCropEditorProps> = ({
 
   return (
     <div className="space-y-2">
-      {/* Quick aspect ratio & reset controls */}
+      {/* Quick aspect ratio presets + Lock Ratio toggle + selection readout */}
       <div className="flex items-center justify-between gap-2 flex-wrap text-[11px]">
-        <div className="flex items-center gap-1">
-          <span className="text-[10px] font-medium mr-1" style={{ color: 'var(--ide-text-muted)' }}>
-            Crop Preset:
+        <div className="flex items-center gap-1 flex-wrap">
+          <span className="text-[10px] font-medium mr-0.5" style={{ color: 'var(--ide-text-muted)' }}>
+            Preset:
           </span>
-          {[
-            { label: 'Full', ratio: null },
-            { label: '1:1', ratio: 1 },
-            { label: '4:3', ratio: 4 / 3 },
-            { label: '16:9', ratio: 16 / 9 },
-          ].map((preset) => (
-            <button
-              key={preset.label}
-              type="button"
-              onClick={() => applyAspectPreset(preset.ratio)}
-              className="px-2 py-0.5 rounded border text-[10px] font-medium hover:bg-blue-500/10 cursor-pointer"
-              style={{ borderColor: 'var(--ide-border)' }}
-            >
-              {preset.label}
-            </button>
-          ))}
+          {presets.map((preset) => {
+            const isFullActive = preset.ratio === null && !cropped;
+            const isRatioActive =
+              preset.ratio !== null &&
+              Math.abs(currentPixelAspect - preset.ratio) / preset.ratio < 0.015 &&
+              (cropped || Math.abs(origWidth / Math.max(1, origHeight) - preset.ratio) / preset.ratio < 0.015);
+            const active = isFullActive || isRatioActive;
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                title={preset.title}
+                onClick={() => applyAspectPreset(preset)}
+                className={`px-2 py-0.5 rounded border text-[10px] font-medium cursor-pointer transition-colors ${
+                  active
+                    ? 'bg-blue-600 text-white border-blue-600'
+                    : 'hover:bg-blue-500/10'
+                }`}
+                style={!active ? { borderColor: 'var(--ide-border)' } : undefined}
+              >
+                {preset.label}
+              </button>
+            );
+          })}
         </div>
 
         <div className="flex items-center gap-2">
+          <label
+            className="inline-flex items-center gap-1 text-[10px] font-medium cursor-pointer select-none px-1.5 py-0.5 rounded border hover:bg-black/5 dark:hover:bg-white/10"
+            style={{
+              borderColor: lockAspect ? '#2563eb' : 'var(--ide-border)',
+              color: lockAspect ? '#2563eb' : 'var(--ide-text-muted)',
+            }}
+            title="Keep aspect ratio locked while dragging corner handles"
+          >
+            <input
+              type="checkbox"
+              checked={lockAspect}
+              onChange={(e) => handleToggleLock(e.target.checked)}
+              className="accent-blue-600 cursor-pointer"
+            />
+            {lockAspect ? <Lock className="w-2.5 h-2.5" /> : <Unlock className="w-2.5 h-2.5" />}
+            <span>Lock ratio</span>
+          </label>
+
           <span className="font-mono text-[10px]" style={{ color: 'var(--ide-text-muted)' }}>
-            Selection: {cropPx.sw} × {cropPx.sh} px
+            {cropPx.sw} × {cropPx.sh} px
           </span>
+
           {cropped && (
             <button
               type="button"
-              onClick={() => onChange({ ...FULL_CROP })}
+              onClick={() => {
+                onChange({ ...FULL_CROP });
+                if (lockAspect && origWidth > 0 && origHeight > 0) {
+                  setLockedAspectValue(origWidth / origHeight);
+                }
+              }}
               className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[10px] hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
               style={{ borderColor: 'var(--ide-border)' }}
             >
@@ -258,7 +318,9 @@ export const ImageCropEditor: React.FC<ImageCropEditorProps> = ({
       </div>
 
       <p className="text-[10px] text-center" style={{ color: 'var(--ide-text-muted)' }}>
-        Drag the blue corner handles to crop, or drag inside the box to reposition.
+        {lockAspect
+          ? 'Aspect ratio locked — drag blue corner handles to scale proportionally, or drag inside to move.'
+          : 'Drag the blue corner handles to crop freely, or check Lock ratio to keep proportions fixed.'}
       </p>
     </div>
   );

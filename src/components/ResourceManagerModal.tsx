@@ -31,8 +31,6 @@ import {
 import { MediaOptimizeModal } from './MediaOptimizeModal';
 import { StorageUsageBar } from './StorageUsageBar';
 
-export { formatByteSize };
-
 function decodeTextPreview(res: ResourceDef): string {
   try {
     const comma = res.dataUrl.indexOf(',');
@@ -166,7 +164,6 @@ export const ResourceManagerModal: React.FC = () => {
       try {
         prepared = await inspectAndPrepareMediaUpload(file, {
           remainingStorageBytes: latestBreakdown.remainingBytes,
-          isResourceMode: true,
           formHint,
         });
       } catch {
@@ -267,7 +264,15 @@ export const ResourceManagerModal: React.FC = () => {
       window.alert(`A resource named "${trimmed}" already exists.`);
       return;
     }
-    renameResource(res.id, trimmed);
+    const { updatedProps, updatedCode } = renameResource(res.id, trimmed);
+    const total = updatedProps + updatedCode;
+    setBanner({
+      tone: 'success',
+      text:
+        total > 0
+          ? `Renamed "${res.name}" → "${trimmed}" and updated ${total} control/code reference${total > 1 ? 's' : ''}.`
+          : `Renamed "${res.name}" → "${trimmed}".`,
+    });
   };
 
   const getIcon = (mime: string, name: string) => {

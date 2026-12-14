@@ -3,7 +3,6 @@ import {
   Sparkles,
   AlertTriangle,
   ArrowRight,
-  Image as ImageIcon,
   Volume2,
   Check,
   X,
@@ -37,7 +36,6 @@ import { ImageCropEditor } from './ImageCropEditor';
 interface MediaOptimizeModalProps {
   candidate: OptimizationCandidate | null;
   storageBreakdown: StorageBreakdown;
-  replacedStorageBytes?: number;
   targetLabel: string;
   queueInfo?: { current: number; total: number } | null;
   blockIfOverLimit?: boolean;
@@ -49,7 +47,6 @@ interface MediaOptimizeModalProps {
 export const MediaOptimizeModal: React.FC<MediaOptimizeModalProps> = ({
   candidate,
   storageBreakdown,
-  replacedStorageBytes = 0,
   targetLabel,
   queueInfo,
   blockIfOverLimit = true,
@@ -238,16 +235,8 @@ export const MediaOptimizeModal: React.FC<MediaOptimizeModalProps> = ({
     liveOptimized.size
   );
 
-  const origFit = canFitInStorage(
-    storageBreakdown,
-    candidate.original.storageBytes,
-    replacedStorageBytes
-  );
-  const optFit = canFitInStorage(
-    storageBreakdown,
-    liveOptimized.storageBytes,
-    replacedStorageBytes
-  );
+  const origFit = canFitInStorage(storageBreakdown, candidate.original.storageBytes);
+  const optFit = canFitInStorage(storageBreakdown, liveOptimized.storageBytes);
 
   const canKeepOriginal = !blockIfOverLimit || origFit.fits;
   const canUseOptimized = !isReencoding && (!blockIfOverLimit || optFit.fits);
@@ -586,6 +575,7 @@ export const MediaOptimizeModal: React.FC<MediaOptimizeModalProps> = ({
                   origWidth={imgSource.origWidth}
                   origHeight={imgSource.origHeight}
                   crop={imageOpts.crop}
+                  formHint={imgSource.formHint}
                   onChange={(nextCrop) =>
                     setImageOpts((prev) => (prev ? { ...prev, crop: nextCrop } : prev))
                   }
@@ -881,24 +871,6 @@ export const MediaOptimizeModal: React.FC<MediaOptimizeModalProps> = ({
             </div>
           )}
 
-          {/* Fallback preview if no interactive session attached */}
-          {!candidate.imageSession && !candidate.audioSession && (
-            <div
-              className="p-2.5 rounded-lg border flex items-center gap-3"
-              style={{
-                backgroundColor: 'var(--ide-surface-alt)',
-                borderColor: 'var(--ide-border-subtle)',
-              }}
-            >
-              {isImage ? (
-                <ImageIcon className="w-5 h-5 text-pink-500 flex-shrink-0" />
-              ) : (
-                <Volume2 className="w-5 h-5 text-amber-500 flex-shrink-0" />
-              )}
-              <span>{liveOptimized.summary}</span>
-            </div>
-          )}
-
           {/* Warnings / Status Banner */}
           {!isReencoding && !canUseOptimized ? (
             <div className="p-3 rounded-lg bg-red-50 text-red-800 border border-red-200 dark:bg-red-500/15 dark:text-red-200 dark:border-red-500/40 flex items-start gap-2">
@@ -906,7 +878,7 @@ export const MediaOptimizeModal: React.FC<MediaOptimizeModalProps> = ({
               <div>
                 <strong>Still too large for remaining save space!</strong> Current output needs{' '}
                 <strong>{formatByteSize(liveOptimized.storageBytes)}</strong> in storage, but only{' '}
-                <strong>{formatByteSize(storageBreakdown.remainingBytes + replacedStorageBytes)}</strong> is available. Try lowering the quality,{' '}
+                <strong>{formatByteSize(storageBreakdown.remainingBytes)}</strong> is available. Try lowering the quality,{' '}
                 {isImage ? 'reducing the image size / cropping' : 'trimming the audio clip'}, or deleting unused resources.
               </div>
             </div>
@@ -916,7 +888,7 @@ export const MediaOptimizeModal: React.FC<MediaOptimizeModalProps> = ({
               <div>
                 <strong>Original file exceeds remaining save space!</strong> Original needs{' '}
                 <strong>{formatByteSize(candidate.original.storageBytes)}</strong>, but only{' '}
-                <strong>{formatByteSize(storageBreakdown.remainingBytes + replacedStorageBytes)}</strong> is left. Use <strong>Optimize &amp; Upload</strong> so your project can still be saved.
+                <strong>{formatByteSize(storageBreakdown.remainingBytes)}</strong> is left. Use <strong>Optimize &amp; Upload</strong> so your project can still be saved.
               </div>
             </div>
           ) : isUsingAsIsDefault ? (
