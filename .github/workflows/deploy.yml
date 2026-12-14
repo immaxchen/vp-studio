@@ -29,6 +29,12 @@ jobs:
         run: npm ci
       - name: Build
         run: npm run build
+      - name: Verify build output
+        run: |
+          ls -la dist dist/assets
+          for f in dist/index.html dist/assets/*.css dist/assets/*.js; do
+            test -s "$f" || { echo "ERROR: Empty build file: $f"; exit 1; }
+          done
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v5
         with:
